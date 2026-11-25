@@ -6,7 +6,10 @@ import { fetchBlue, fetchUva, isStale } from './rates';
 import { SNAPSHOT } from './snapshot';
 import { toasts } from './toast.svelte';
 import type { CardInfo, Currency, Movement, Plan, Rate, Rates, WalletState } from './types';
-import { uid } from './format';
+import { fmtRate, uid } from './format';
+
+const RATE_NAME = { USD: 'Dólar blue', UVA: 'UVA' } as const;
+const RATE_LOWER = { USD: 'el dólar blue', UVA: 'la UVA' } as const;
 
 const LS_KEY = 'neowallet:v1';
 
@@ -172,11 +175,17 @@ class Wallet {
       jobs.push(
         track(c === 'USD' ? fetchBlue() : fetchUva())
           .then((r) => {
+            const before = this.state.rates[c]?.value;
             this.state.rates[c] = r;
             this.rateStatus[c] = 'ok';
+            if (force) {
+              const v = fmtRate(r.value);
+              toasts.show(before === r.value ? `${RATE_NAME[c]} sin cambios: ${v}` : `${RATE_NAME[c]} actualizado: ${v}`);
+            }
           })
           .catch(() => {
             this.rateStatus[c] = 'error';
+            if (force) toasts.show(`No se pudo actualizar ${RATE_LOWER[c]}. Se mantiene el último valor.`, { label: 'Reintentar', run: () => this.refreshRates(true, c) });
           }),
       );
     }

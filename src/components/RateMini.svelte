@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import RatesBar from './RatesBar.svelte';
+  import Spinner from './Spinner.svelte';
   import { rateTrend, rateWhen } from '../lib/rates';
   import { prefs, type RateKey } from '../lib/prefs.svelte';
   import { wallet } from '../lib/store.svelte';
@@ -38,7 +39,7 @@
         <b class="num">{r ? '$ ' + Math.round(r.value).toLocaleString('es-AR') : '—'}</b>
         {#if t}<span class="tr" class:upc={t.up} class:downc={!t.up}><Icon name={t.up ? 'up' : 'down'} size={11} /></span>{/if}
       </span>
-      <span class="when">{loading ? 'actualizando…' : rateWhen(r)}</span>
+      <span class="when">{#if loading}<Spinner size={9} /> actualizando…{:else}{rateWhen(r)}{/if}</span>
     </span>
   </button>
 
@@ -75,7 +76,7 @@
   .downc { color: light-dark(#1f8a4c, #4ade80); }
   .stack { display: grid; justify-items: start; line-height: 1.1; gap: 1px; }
   .top { display: inline-flex; align-items: center; gap: 3px; }
-  .when { color: var(--muted); font-size: 10px; }
+  .when { color: var(--muted); font-size: 10px; display: inline-flex; align-items: center; gap: 4px; }
   .pop {
     position: fixed; left: 50%; transform: translateX(-50%); top: 54px; z-index: 40; width: min(92vw, 380px); display: grid; gap: 10px;
     padding: 14px; border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--line);
