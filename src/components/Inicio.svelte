@@ -83,8 +83,6 @@
   const heroColor = { fixed: '#ffffff', variable: 'rgba(255,255,255,.55)', loans: 'var(--s-loans)', cuotas: 'var(--s-cuotas)' };
 </script>
 
-<div class="sky-gap" aria-hidden="true"></div>
-
 <div class="herowrap">
 <span class="ring glow" aria-hidden="true"></span>
 <span class="ring" aria-hidden="true"></span>
@@ -176,7 +174,7 @@
   <section class="card">
     <div class="head">
       <h2>Gastos de <span class="cap">{monthName(month)}</span></h2>
-      <button class="goto" aria-label="Ir a Movimientos" title="Ir a Movimientos" onclick={() => router.go('movimientos')}><Icon name="list" size={20} /></button>
+      <button class="goto" aria-label="Ir a Movimientos" title="Ir a Movimientos" onclick={() => router.go('movimientos')}><Icon name="arrowR" size={20} /></button>
     </div>
     {#if shown.length}
       <p class="small muted sumline">
@@ -247,7 +245,6 @@
   @keyframes spin { to { --a: 360deg; } }
   @media (prefers-reduced-motion: reduce) { .ring { animation: none; } }
   .herowrap > .hero { position: relative; z-index: 1; }
-  .sky-gap { height: clamp(96px, 16dvh, 150px); }
   .hero {
     background: var(--cobalt); color: #fff; border-radius: 28px;
     display: grid; gap: 8px; position: relative; overflow: hidden;
