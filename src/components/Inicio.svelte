@@ -79,7 +79,7 @@
   <div class="track" bind:this={track} onscroll={onScroll}>
     {#each slides as sl, i (sl.ym)}
       <div class="slide" role="group" aria-label={monthName(sl.ym)} aria-hidden={i !== slide}>
-        <p class="month">{monthName(sl.ym)}{i === 0 ? ' · este mes' : ''}</p>
+        <p class="month">{monthName(sl.ym)}{#if i === 0}<span class="now"> · este mes</span>{/if}</p>
         <h1 class="balance num" class:neg={sl.s.balance < 0}>{fmt(sl.s.balance)}</h1>
         <p class="sub">
           {#if sl.s.income > 0}
@@ -102,6 +102,10 @@
           <div><dt>Gastos</dt><dd class="num">{fmt(sl.s.expenses)}</dd></div>
           <div><dt>Cuotas y préstamos</dt><dd class="num">{fmt(sl.s.cuotas + sl.s.loans)}</dd></div>
         </dl>
+        <div class="rest" class:pos={sl.s.balance >= 0} class:neg={sl.s.balance < 0}>
+          <span>Resto del sueldo</span>
+          <b class="num">{sl.s.balance > 0 ? '+' : ''}{fmt(sl.s.balance)}</b>
+        </div>
       </div>
     {/each}
   </div>
@@ -218,6 +222,7 @@
     background: radial-gradient(circle, rgba(255, 255, 255, 0.16), transparent 70%); pointer-events: none;
   }
   .month { font-weight: 600; opacity: 0.85; text-transform: capitalize; }
+  .now { text-transform: none; }
   .balance { font-size: clamp(40px, 9vw, 64px); font-weight: 800; letter-spacing: -0.03em; margin: 4px 0 6px; color: #fff; }
   .balance.neg { color: #ffd0da; }
   .sub { opacity: 0.85; max-width: 46ch; }
@@ -225,7 +230,13 @@
   .meter span { display: block; height: 100%; }
   .figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
   .figures div { background: rgba(255, 255, 255, 0.1); border-radius: 14px; padding: 10px 12px; }
-  .figures dt { font-size: 13px; opacity: 0.85; }
+  .figures dt { font-size: 13px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .figures dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .figures div { min-width: 0; }
+  .rest { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.12); font-weight: 600; }
+  .rest b { padding: 6px 14px; border-radius: 999px; background: #fff; font-family: var(--font-display); font-size: clamp(16px, 4vw, 20px); white-space: nowrap; }
+  .rest.pos b { color: #0a7a45; }
+  .rest.neg b { color: #c4153f; }
   .figures dd { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: clamp(15px, 3.4vw, 20px); }
 
   .ratesline { margin-top: 16px; }
