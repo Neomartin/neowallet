@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { chartFilter } from '../lib/chartFilter.svelte';
   import { monthShort } from '../lib/dates';
   import { fmtCompact } from '../lib/format';
   import { SERIES } from '../lib/series';
@@ -35,8 +34,8 @@
     return step * p;
   }
 
-  const visible = $derived(SERIES.filter((s) => chartFilter.shown(s.key)));
-  const incomeOn = $derived(showIncome && chartFilter.shown('income'));
+  const visible = SERIES;
+  const incomeOn = $derived(showIncome);
   const stackTotal = (d: MonthSummary) => visible.reduce((t, s) => t + d[s.key], 0);
   const max = $derived(
     niceMax(Math.max(1, ...data.map((d) => Math.max(stackTotal(d), incomeOn ? d.income : 0))) * 1.05),

@@ -1,13 +1,12 @@
 <script lang="ts">
+  import type { Currency } from '../lib/types';
   import Icon from './Icon.svelte';
   import StackedChart from './StackedChart.svelte';
-  import PlanCard from './PlanCard.svelte';
   import Amount from './Amount.svelte';
   import RatesBar from './RatesBar.svelte';
   import Legend from './Legend.svelte';
-  import { chartFilter } from '../lib/chartFilter.svelte';
-  import { endingPlans, movementInMonth, planProgress, projection, summarize } from '../lib/calc';
-  import { currentYM, dayLabel, monthName, monthOnly } from '../lib/dates';
+  import { installmentsInMonth, movementARS, movementInMonth, projection, summarize } from '../lib/calc';
+  import { currentYM, dayLabel, monthName } from '../lib/dates';
   import { fmt } from '../lib/format';
   import { router } from '../lib/router.svelte';
   import { SERIES } from '../lib/series';
@@ -18,12 +17,36 @@
   const next = $derived(projection(wallet.state, now, 6));
   let selected = $state<string | null>(null);
 
-  const activePlans = $derived(
-    wallet.state.plans
-      .filter((p) => !planProgress(p, now).finished)
-      .sort((a, b) => planProgress(a, now).remainingCount - planProgress(b, now).remainingCount),
-  );
-  const ending = $derived(endingPlans(wallet.state.plans, now, 6));
+  /** Qué tipos de gasto se ven abajo. Vacío = todos. No cambia el gráfico. */
+  let only = $state<string[]>([]);
+  const LIMIT = 5;
+  const month = $derived(selected ?? now);
+
+  type Item = { id: string; kind: string; title: string; sub: string; ars: number; amount: number; currency?: Currency; fx?: number; mov?: string; plan?: string };
+  const items = $derived.by<Item[]>(() => {
+    const out: Item[] = [];
+    for (const m of wallet.state.movements) {
+      if (m.kind !== 'expense' || !movementInMonth(m, month)) continue;
+      out.push({
+        id: m.id, kind: m.recurring ? 'fixed' : 'variable', title: m.description || m.category,
+        sub: m.category + (m.recurring ? ' · todos los meses' : ' · ' + dayLabel(m.date)),
+        ars: movementARS(m, wallet.state.rates), amount: m.amount, currency: m.currency, fx: m.fx, mov: m.id,
+      });
+    }
+    for (const e of installmentsInMonth(wallet.state.plans, month, wallet.state.rates)) {
+      out.push({
+        id: e.plan.id, kind: e.plan.type === 'prestamo' ? 'loans' : 'cuotas', title: e.plan.description || 'Cuota',
+        sub: (e.plan.type === 'prestamo' ? 'Préstamo' : e.plan.category) + ` · cuota ${e.number} de ${e.plan.installments}`,
+        ars: e.amount, amount: e.original, currency: e.plan.currency, fx: e.plan.fx, plan: e.plan.id,
+      });
+    }
+    return out.sort((a, b) => b.ars - a.ars);
+  });
+  const filtered = $derived(only.length ? items.filter((i) => only.includes(i.kind)) : items);
+  const shown = $derived(filtered.slice(0, LIMIT));
+  const hiddenCount = $derived(Math.max(0, filtered.length - LIMIT));
+  const filteredTotal = $derived(filtered.reduce((t, i) => t + i.ars, 0));
+  const colorOf = (k: string) => SERIES.find((x) => x.key === k)?.color ?? 'var(--ink)';
   const recent = $derived(
     wallet.state.movements
       .filter((m) => !m.recurring && movementInMonth(m, now))
@@ -73,20 +96,15 @@
       <h2>Próximos 6 meses</h2>
       <button class="btn ghost small" onclick={() => router.go('proyeccion')}>Ver más</button>
     </div>
-    <Legend />
+    <Legend interactive bind:only />
     <StackedChart data={next} height={210} bind:selected current={now} />
     <p class="small muted readout">
       {#if sel}
         <span class="rd-month">{monthName(sel.ym)}</span>
         <span class="rd-list">
-          {#each SERIES.filter((x) => chartFilter.shown(x.key)) as x (x.key)}
-            <span class="rd"><i style:background={x.color}></i>{x.label} <b class="num">{fmt(sel[x.key])}</b></span>
-          {/each}
-          {#if chartFilter.shown('income')}<span class="rd"><i class="ln"></i>Ingresos <b class="num">{fmt(sel.income)}</b></span>{/if}
+          <span class="rd">Gastos totales <b class="num">{fmt(sel.expenses)}</b></span>
+          <span class="rd"><i class="ln"></i>Ingresos <b class="num">{fmt(sel.income)}</b></span>
         </span>
-        {#if SERIES.some((x) => !chartFilter.shown(x.key))}
-          <span class="rd-total">Total de lo que ves: <b class="num">{fmt(SERIES.filter((x) => chartFilter.shown(x.key)).reduce((t, x) => t + sel[x.key], 0))}</b></span>
-        {/if}
       {:else}
         Tocá un mes para ver el detalle.
       {/if}
@@ -95,26 +113,33 @@
 
   <section class="card">
     <div class="head">
-      <h2>Cuotas activas</h2>
-      <button class="btn ghost small" onclick={() => router.go('cuotas')}>Ver todas</button>
+      <h2>Gastos de <span class="cap">{monthName(month)}</span></h2>
+      <button class="btn ghost small" onclick={() => router.go('movimientos')}>Ver más</button>
     </div>
-    {#if activePlans.length}
-      <div class="plans">
-        {#each activePlans.slice(0, 3) as p (p.id)}
-          <PlanCard plan={p} compact />
+    {#if shown.length}
+      <p class="small muted sumline">
+        {only.length ? 'Seleccionado' : 'Total'}: <b class="num">{fmt(filteredTotal)}</b>
+        {#if only.length}· {filtered.length} {filtered.length === 1 ? 'gasto' : 'gastos'}{/if}
+      </p>
+      <ul class="spend">
+        {#each shown as i (i.kind + i.id)}
+          <li style:--c={colorOf(i.kind)}>
+            <button class="srow" onclick={() => router.go(i.plan ? 'cuotas' : 'nuevo', i.mov ? { mov: i.mov, from: 'inicio' } : {})}>
+              <span class="r-main"><b>{i.title}</b><span class="small muted">{i.sub}</span></span>
+              <Amount amount={i.amount} currency={i.currency} fx={i.fx} sign="−" />
+            </button>
+          </li>
         {/each}
-      </div>
-      {#if ending.length}
-        <p class="small ending">
-          {#each ending.slice(0, 2) as e, i}
-            {i ? ' ' : ''}En {monthOnly(e.last)} pagás la última de <b>{e.plan.description}</b>.
-          {/each}
-        </p>
+      </ul>
+      {#if hiddenCount}
+        <button class="btn ghost small more" onclick={() => router.go(only.some((k) => k === 'loans' || k === 'cuotas') && only.every((k) => k === 'loans' || k === 'cuotas') ? 'cuotas' : 'movimientos')}>
+          Y {hiddenCount} más
+        </button>
       {/if}
     {:else}
       <div class="empty">
-        <p>No tenés cuotas ni préstamos cargados.</p>
-        <button class="btn small" onclick={() => router.go('nuevo', { type: 'cuotas' })}>Cargar una compra en cuotas</button>
+        <p>{only.length ? 'No hay gastos de ese tipo en este mes.' : 'No hay gastos cargados en este mes.'}</p>
+        <button class="btn small" onclick={() => router.go('nuevo')}>Cargar gasto</button>
       </div>
     {/if}
   </section>
@@ -181,9 +206,15 @@
   .rd i { width: 10px; height: 10px; border-radius: 3px; }
   .rd i.ln { height: 4px; width: 12px; background: var(--s-income); }
   .rd b { color: var(--ink); }
-  .rd-total { color: var(--ink); }
-  .plans { display: grid; gap: 10px; }
-  .ending { margin-top: 12px; }
+  .cap { text-transform: capitalize; }
+  .sumline { margin: -4px 0 8px; }
+  .spend { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .spend li { border-radius: var(--radius-m); background: var(--field); border-left: 5px solid var(--c); }
+  .srow {
+    width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 12px 14px; background: none; border: 0; text-align: left; border-radius: var(--radius-m);
+  }
+  .more { margin-top: 10px; width: 100%; }
   .rows { list-style: none; margin: 0; padding: 0; }
   .rows li + li { border-top: 1px solid var(--line); }
   .row {

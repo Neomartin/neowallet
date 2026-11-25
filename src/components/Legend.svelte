@@ -1,34 +1,37 @@
 <script lang="ts">
-  import { chartFilter } from '../lib/chartFilter.svelte';
   import { SERIES } from '../lib/series';
 
-  let { showIncome = true }: { showIncome?: boolean } = $props();
-  const items = $derived([
-    ...SERIES.map((s) => ({ key: s.key as string, label: s.label, color: s.color, line: false })),
-    ...(showIncome ? [{ key: 'income', label: 'Ingresos', color: 'var(--s-income)', line: true }] : []),
-  ]);
+  /** interactive: cada tipo se puede tocar para filtrar la lista de abajo (no cambia el gráfico). */
+  let { interactive = false, only = $bindable<string[]>([]) }: { interactive?: boolean; only?: string[] } = $props();
+
+  const toggle = (k: string) => (only = only.includes(k) ? only.filter((x) => x !== k) : [...only, k]);
 </script>
 
-<div class="legend" role="group" aria-label="Qué mostrar en el gráfico">
-  {#each items as it (it.key)}
-    <button type="button" class="lg" aria-pressed={chartFilter.shown(it.key)} onclick={() => chartFilter.toggle(it.key)}>
-      <span class="dot" class:line={it.line} style:background={it.color}></span>{it.label}
-    </button>
+<div class="legend" role={interactive ? 'group' : undefined} aria-label={interactive ? 'Filtrar los gastos de abajo por tipo' : undefined}>
+  {#each SERIES as s (s.key)}
+    {#if interactive}
+      <button type="button" class="lg" aria-pressed={only.includes(s.key)} onclick={() => toggle(s.key)}>
+        <span class="dot" style:background={s.color}></span>{s.label}
+      </button>
+    {:else}
+      <span class="lg plain"><span class="dot" style:background={s.color}></span>{s.label}</span>
+    {/if}
   {/each}
-  {#if chartFilter.hidden.length}
-    <button type="button" class="reset" onclick={() => chartFilter.reset()}>Mostrar todo</button>
+  <span class="lg plain"><span class="dot line"></span>Ingresos</span>
+  {#if interactive && only.length}
+    <button type="button" class="reset" onclick={() => (only = [])}>Ver todos</button>
   {/if}
 </div>
 
 <style>
-  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; align-items: center; }
   .lg {
     display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px; border-radius: 999px;
     border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600;
   }
-  .lg[aria-pressed='false'] { background: transparent; color: var(--muted); text-decoration: line-through; }
-  .lg[aria-pressed='false'] .dot { opacity: 0.3; }
+  .lg.plain { border-color: transparent; padding: 0 4px; min-height: 0; color: var(--muted); font-weight: 500; }
+  .lg[aria-pressed='true'] { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
   .dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
-  .dot.line { height: 4px; width: 14px; border-radius: 2px; }
+  .dot.line { height: 4px; width: 14px; border-radius: 2px; background: var(--s-income); }
   .reset { min-height: 38px; padding: 0 8px; border: 0; background: none; color: var(--cobalt); font-weight: 700; font-size: 14px; }
 </style>

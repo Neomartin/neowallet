@@ -1,7 +1,6 @@
 <script lang="ts">
   import StackedChart from './StackedChart.svelte';
   import Legend from './Legend.svelte';
-  import { chartFilter } from '../lib/chartFilter.svelte';
   import { endingPlans, installmentsInMonth, projection } from '../lib/calc';
   import { addMonths, currentYM, monthName, monthShort } from '../lib/dates';
   import { fmt } from '../lib/format';
@@ -19,7 +18,7 @@
   const sel = $derived(data.find((d) => d.ym === selected) ?? null);
   const selEntries = $derived(
     sel
-      ? installmentsInMonth(wallet.state.plans, sel.ym, wallet.state.rates).filter((e) => chartFilter.shown(e.plan.type === 'prestamo' ? 'loans' : 'cuotas'))
+      ? installmentsInMonth(wallet.state.plans, sel.ym, wallet.state.rates)
       : [],
   );
 
@@ -76,8 +75,8 @@
         <p class="num" class:neg={sel.balance < 0}>Balance {fmt(sel.balance)}</p>
       </div>
       <dl class="break">
-        {#if chartFilter.shown('income')}<div><dt>Ingresos</dt><dd class="num inc">{fmt(sel.income)}</dd></div>{/if}
-        {#each SERIES.filter((x) => chartFilter.shown(x.key)) as s (s.key)}
+        <div><dt>Ingresos</dt><dd class="num inc">{fmt(sel.income)}</dd></div>
+        {#each SERIES as s (s.key)}
           <div><dt><span class="dot" style:background={s.color}></span>{s.label}</dt><dd class="num">{fmt(sel[s.key])}</dd></div>
         {/each}
       </dl>
