@@ -1,6 +1,5 @@
 <script lang="ts">
   import PlanCard from './PlanCard.svelte';
-  import RatesBar from './RatesBar.svelte';
   import { toARS } from '../lib/rates';
   import { installmentNumber, installmentsInMonth, planLastMonth, planProgress } from '../lib/calc';
   import Icon from './Icon.svelte';
@@ -80,7 +79,6 @@
   <div><dt>Terminás todo en</dt><dd>{freeFrom ? monthName(freeFrom) : '—'}</dd></div>
 </dl>
 
-{#if wallet.state.plans.some((p) => p.currency)}<div class="ratesline"><RatesBar /></div>{/if}
 
 <div class="seg mode" role="group" aria-label="Vista">
   <button aria-pressed={mode === 'todas'} onclick={() => (mode = 'todas')}>Todas hacia adelante</button>
@@ -181,7 +179,6 @@
   .up { color: var(--negative); }
   .down { color: var(--income); }
   .ending { margin: -4px 0 14px; color: var(--muted); }
-  .ratesline { margin-bottom: 16px; }
   .filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
   .filters .seg { flex: 1 1 280px; }
   .list { display: grid; gap: 14px; }

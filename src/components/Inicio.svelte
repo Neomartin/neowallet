@@ -3,7 +3,6 @@
   import Icon from './Icon.svelte';
   import StackedChart from './StackedChart.svelte';
   import Amount from './Amount.svelte';
-  import RatesBar from './RatesBar.svelte';
   import Legend from './Legend.svelte';
   import { installmentsInMonth, movementARS, movementInMonth, projection, summarize } from '../lib/calc';
   import { addMonths, currentYM, dayLabel, monthName } from '../lib/dates';
@@ -172,8 +171,6 @@
 </section>
 </div>
 
-<div class="ratesline"><RatesBar /></div>
-
 <div class="grid">
   <section class="card chart-card">
     <div class="head">
@@ -322,7 +319,6 @@
   .rest.neg b { color: #ff8a9c; background: rgba(120, 10, 40, 0.55); }
   .figures dd { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: clamp(15px, 3.4vw, 20px); }
 
-  .ratesline { margin-top: 16px; }
   .grid { display: grid; gap: 16px; margin-top: 16px; }
   @media (min-width: 900px) {
     .grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }

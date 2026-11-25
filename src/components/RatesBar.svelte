@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import Spinner from './Spinner.svelte';
-  import { SOURCES } from '../lib/rates';
+  import { SOURCES, rateTrend, rateWhen } from '../lib/rates';
   import { fmtRate } from '../lib/format';
   import { wallet } from '../lib/store.svelte';
 
@@ -11,12 +11,7 @@
   let open = $state<'USD' | 'UVA' | null>(null);
   let manual = $state<number | null>(null);
 
-  /** Subió = flecha roja hacia arriba; bajó = flecha verde hacia abajo. */
-  function trend(r: { value: number; prev?: number; source: string }) {
-    if (r.source === 'manual' || !r.prev || r.prev === r.value) return null;
-    const d = r.value - r.prev;
-    return { up: d > 0, diff: (d > 0 ? '+' : '−') + fmtRate(Math.abs(d)).replace('$ ', '') };
-  }
+  const trend = rateTrend;
 
   const label = { USD: 'Dólar blue', UVA: 'UVA' };
 
@@ -30,21 +25,7 @@
     ),
   );
 
-  function when(c: 'USD' | 'UVA') {
-    const r = wallet.state.rates[c];
-    if (!r) return 'sin cotización';
-    if (r.source === 'manual') return 'cargada a mano';
-    if (r.source === 'snapshot') {
-      const d = new Date(r.date.length === 10 ? r.date + 'T12:00:00' : r.date);
-      return isNaN(+d) ? 'último valor conocido' : 'al ' + d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
-    }
-    const d = new Date(r.date.length === 10 ? r.date + 'T12:00:00' : r.date);
-    if (isNaN(+d)) return '';
-    const today = new Date().toDateString() === d.toDateString();
-    return today && r.date.length > 10
-      ? 'hoy ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
-      : d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
-  }
+  const when = (c: 'USD' | 'UVA') => rateWhen(wallet.state.rates[c]);
 
   function toggle(c: 'USD' | 'UVA') {
     open = open === c ? null : c;

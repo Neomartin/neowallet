@@ -1,5 +1,6 @@
 import { todayISO } from './dates';
 import type { Currency, Rate, Rates } from './types';
+import { fmtRate } from './format';
 
 /** Fuentes públicas, gratuitas y sin clave. */
 export const SOURCES = {
@@ -102,4 +103,26 @@ export function isStale(r: Rate | undefined, currency: 'USD' | 'UVA'): boolean {
   const t = Date.parse(r.fetchedAt ?? r.date);
   const hours = currency === 'USD' ? 3 : 12;
   return !isFinite(t) || Date.now() - t > hours * 3600 * 1000;
+}
+
+/** Subió = flecha hacia arriba; bajó = hacia abajo. null si no hay valor anterior para comparar (o fue cargada a mano). */
+export function rateTrend(r: Pick<Rate, 'value' | 'prev' | 'source'> | undefined) {
+  if (!r || r.source === 'manual' || !r.prev || r.prev === r.value) return null;
+  const d = r.value - r.prev;
+  return { up: d > 0, diff: (d > 0 ? '+' : '−') + fmtRate(Math.abs(d)).replace('$ ', '') };
+}
+
+/** De cuándo es la cotización, en pocas palabras ("24 nov", "hoy 14:05", "cargada a mano"). */
+export function rateWhen(r: Rate | undefined): string {
+  if (!r) return 'sin cotización';
+  if (r.source === 'manual') return 'cargada a mano';
+  const d = new Date(r.date.length === 10 ? r.date + 'T12:00:00' : r.date);
+  if (r.source === 'snapshot') {
+    return isNaN(+d) ? 'último valor conocido' : 'al ' + d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
+  }
+  if (isNaN(+d)) return '';
+  const today = new Date().toDateString() === d.toDateString();
+  return today && r.date.length > 10
+    ? 'hoy ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
 }

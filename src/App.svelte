@@ -3,6 +3,7 @@
   import Toasts from './components/Toasts.svelte';
   import BusyBar from './components/BusyBar.svelte';
   import Spinner from './components/Spinner.svelte';
+  import RateMini from './components/RateMini.svelte';
   import Inicio from './components/Inicio.svelte';
   import Movimientos from './components/Movimientos.svelte';
   import Formulario from './components/Formulario.svelte';
@@ -69,6 +70,7 @@
       <button class="themebtn" onclick={() => theme.toggle()}>
         <Icon name={theme.dark ? 'sun' : 'moon'} /><span>{theme.dark ? 'Modo claro' : 'Modo oscuro'}</span>
       </button>
+      <RateMini up />
       <p class="sync small muted">
         {#if busy.active}<Spinner size={16} />{:else}<Icon name="cloud" size={16} />{/if}
         {syncLabel}
@@ -82,6 +84,7 @@
       NeoWallet
     </a>
     <span class="top-right">
+      <RateMini />
       {#if busy.active}<span class="busy-chip" role="status"><Spinner size={16} label="Sincronizando" /></span>{/if}
       <button class="icon-btn" aria-label={theme.dark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'} onclick={() => theme.toggle()}><Icon name={theme.dark ? 'sun' : 'moon'} /></button>
       <button class="icon-btn" aria-label="Ajustes" onclick={() => router.go('ajustes')}><Icon name="gear" /></button>

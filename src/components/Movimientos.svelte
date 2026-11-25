@@ -1,7 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import Amount from './Amount.svelte';
-  import RatesBar from './RatesBar.svelte';
   import Donut from './Donut.svelte';
   import { installmentsInMonth, movementARS, movementInMonth, summarize } from '../lib/calc';
   import { addMonths, currentYM, dayLabel, monthName } from '../lib/dates';
@@ -141,7 +140,6 @@
 </dl>
 {/if}
 
-{#if usesForeign}<div class="ratesline"><RatesBar /></div>{/if}
 
 <div class="filters">
   <div class="seg" role="group" aria-label="Tipo">
@@ -253,7 +251,6 @@
   .totals dd { margin: 0; font-family: var(--font-display); font-size: clamp(16px, 3.5vw, 22px); font-weight: 700; }
   .inc { color: var(--income); }
   .neg { color: var(--negative); }
-  .ratesline { margin-bottom: 16px; }
   .filters { display: grid; gap: 10px; margin-bottom: 18px; }
   @media (min-width: 720px) { .filters { grid-template-columns: auto minmax(0, 1fr); align-items: center; } }
   .invc { color: light-dark(#b07d00, #ffd84d); }
