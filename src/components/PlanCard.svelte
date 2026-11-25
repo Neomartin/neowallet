@@ -29,17 +29,19 @@
   /** ¿Esta cuota aplica en el mes que se mira, y ya la marcaste como pagada? */
   const hasCuota = $derived(installmentNumber(plan, view) > 0);
   const markedPaid = $derived(hasCuota && !!plan.paidMonths?.includes(view));
-  /** Pagadas: las de meses anteriores al que se mira, más las marcadas a mano. */
-  const paidCount = $derived.by(() => {
-    let n = 0;
+  const partialPaid = $derived(markedPaid ? (plan.paidAmounts?.[view] ?? null) : null);
+  /** Pagado hasta ahora: cuotas de meses anteriores al que se mira, más lo marcado a mano (completo o parcial). */
+  const paidSum = $derived.by(() => {
+    let sum = 0;
     for (let i = 0; i < plan.installments; i++) {
       const ym = addMonths(plan.firstMonth, i);
-      if (ym < view || plan.paidMonths?.includes(ym)) n++;
+      if (plan.paidMonths?.includes(ym)) sum += plan.paidAmounts?.[ym] ?? plan.installmentAmount;
+      else if (ym < view) sum += plan.installmentAmount;
     }
-    return n;
+    return sum;
   });
-  const pct = $derived(Math.round((paidCount / plan.installments) * 100));
-  const leftAmount = $derived((plan.installments - paidCount) * plan.installmentAmount);
+  const pct = $derived(Math.round((paidSum / planTotal(plan)) * 100));
+  const leftAmount = $derived(Math.max(0, planTotal(plan) - paidSum));
 </script>
 
 <article class="plan" class:compact class:paid={markedPaid && !compact} style:--c={color}>
@@ -57,7 +59,7 @@
   </header>
 
   {#if markedPaid && !compact}
-    <p class="paidnote small"><Icon name="check" size={16} /> Cuota {installmentNumber(plan, view)} de {plan.installments} pagada en {monthName(view)}</p>
+    <p class="paidnote small"><Icon name="check" size={16} /> {#if partialPaid}Pagaste {fmtCur(partialPaid, plan.currency)} de {fmtCur(plan.installmentAmount, plan.currency)} · cuota {installmentNumber(plan, view)} de {plan.installments} en {monthName(view)}{:else}Cuota {installmentNumber(plan, view)} de {plan.installments} pagada en {monthName(view)}{/if}</p>
   {:else}
   <div class="pips" role="img" aria-label={`${prog.paid} de ${plan.installments} cuotas pagadas`}>
     {#each Array(plan.installments) as _, i}
@@ -96,8 +98,8 @@
       {#if onedit || ondelete || (ontogglepaid && hasCuota)}
         <div class="actions">
           {#if ontogglepaid && hasCuota}
-            <button class="btn small paidbtn" class:on={markedPaid} aria-pressed={markedPaid} aria-label={markedPaid ? 'Quitar la marca de pagada' : 'Marcar como pagada'} title={markedPaid ? 'Quitar la marca de pagada' : 'Marcar como pagada'} onclick={ontogglepaid}>
-              <Icon name="check" size={18} /><span class="lbl">{markedPaid ? 'Pagada' : 'Marcar pagada'}</span>
+            <button class="btn small paidbtn" class:on={markedPaid} aria-pressed={markedPaid} aria-label={markedPaid ? 'Quitar la marca de pagada' : 'Registrar pago'} title={markedPaid ? 'Quitar la marca de pagada' : 'Registrar pago'} onclick={ontogglepaid}>
+              <Icon name="check" size={18} /><span class="lbl">{markedPaid ? (partialPaid ? 'Parcial' : 'Pagada') : 'Pagar'}</span>
             </button>
           {/if}
           {#if onedit}<button class="btn ghost small" aria-label="Editar" title="Editar" onclick={onedit}><Icon name="edit" size={18} /><span class="lbl">Editar</span></button>{/if}

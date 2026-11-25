@@ -103,9 +103,17 @@ export function normalize(input: unknown): WalletState | null {
       card: p.card ? str(p.card) : undefined,
       note: p.note ? str(p.note) : undefined,
       paidMonths: Array.isArray(p.paidMonths) ? (p.paidMonths.filter((x: unknown) => typeof x === 'string' && /^\d{4}-\d{2}$/.test(x)) as string[]) : undefined,
+      paidAmounts: cleanAmounts(p.paidAmounts),
       unsynced: p.unsynced === 'create' || p.unsynced === 'update' ? p.unsynced : undefined,
     })),
   };
+}
+
+function cleanAmounts(v: unknown): Record<string, number> | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const out: Record<string, number> = {};
+  for (const [k, n] of Object.entries(v as Record<string, unknown>)) if (/^\d{4}-\d{2}$/.test(k) && typeof n === 'number' && n > 0) out[k] = n;
+  return Object.keys(out).length ? out : undefined;
 }
 
 class Wallet {
@@ -483,8 +491,10 @@ class Wallet {
     return this.#restore('movements', m);
   }
 
-  async addPlan(p: Omit<Plan, 'id' | 'unsynced'>): Promise<SaveResult> {
-    this.#clearSample();
+  /** keepSample: el plan nace de uno que ya existe (p. ej. un faltante), así que no se descartan los datos de ejemplo. */
+  async addPlan(p: Omit<Plan, 'id' | 'unsynced'>, keepSample = false): Promise<SaveResult> {
+    if (keepSample) this.state.sample = false;
+    else this.#clearSample();
     const item: Plan = { ...p, id: uid(), unsynced: 'create' };
     this.state.plans.push(item);
     this.#persist();
@@ -500,16 +510,32 @@ class Wallet {
     return this.#syncItem('plans', id);
   }
 
-  /** Marca (o desmarca) como pagada la cuota de un mes. Devuelve si quedó pagada. */
-  togglePaid(id: string, ym: string): boolean {
+  /** Marca como pagada la cuota de un mes. Con `amount` menor a la cuota, queda pagada en parte. */
+  markPaid(id: string, ym: string, amount?: number) {
     const p = this.state.plans.find((x) => x.id === id);
-    if (!p) return false;
-    const set = new Set(p.paidMonths ?? []);
-    const paid = !set.has(ym);
-    if (paid) set.add(ym);
-    else set.delete(ym);
-    void this.updatePlan(id, { paidMonths: set.size ? [...set].sort() : undefined });
-    return paid;
+    if (!p) return;
+    const months = new Set(p.paidMonths ?? []);
+    months.add(ym);
+    const amounts = { ...(p.paidAmounts ?? {}) };
+    if (amount !== undefined && amount > 0 && amount < p.installmentAmount) amounts[ym] = amount;
+    else delete amounts[ym];
+    void this.updatePlan(id, {
+      paidMonths: [...months].sort(),
+      paidAmounts: Object.keys(amounts).length ? amounts : undefined,
+    });
+  }
+
+  /** Quita la marca de pagada (y el monto parcial) de un mes. */
+  unmarkPaid(id: string, ym: string) {
+    const p = this.state.plans.find((x) => x.id === id);
+    if (!p) return;
+    const months = (p.paidMonths ?? []).filter((m) => m !== ym);
+    const amounts = { ...(p.paidAmounts ?? {}) };
+    delete amounts[ym];
+    void this.updatePlan(id, {
+      paidMonths: months.length ? months : undefined,
+      paidAmounts: Object.keys(amounts).length ? amounts : undefined,
+    });
   }
 
   removePlan(id: string) {

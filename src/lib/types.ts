@@ -80,6 +80,8 @@ export interface Plan {
   note?: string;
   /** Meses cuya cuota se marcó como pagada a mano. */
   paidMonths?: YM[];
+  /** Si una cuota se pagó solo en parte: mes → monto pagado (en la moneda del plan). Sin entrada = se pagó completa. */
+  paidAmounts?: Record<string, number>;
   /** Cambio local que todavía no llegó a la API. */
   unsynced?: 'create' | 'update';
 }
