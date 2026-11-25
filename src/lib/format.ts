@@ -16,12 +16,19 @@ const compact = new Intl.NumberFormat('es-AR', {
   maximumFractionDigits: 1,
 });
 
+/** Evita "-$ 0": un cero negativo o un valor que se redondea a cero se muestra como cero. */
+const clean = (n: number, decimals = 0) => {
+  const f = 10 ** decimals;
+  const r = Math.round((isFinite(n) ? n : 0) * f) / f;
+  return r === 0 ? 0 : r;
+};
+
 export function fmt(n: number): string {
-  return money.format(Math.round(n));
+  return money.format(clean(n));
 }
 
 export function fmtCents(n: number): string {
-  return moneyCents.format(n);
+  return moneyCents.format(clean(n, 2));
 }
 
 /** "$1,2 M" para ejes de gráficos. */
@@ -49,12 +56,12 @@ const uva = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFr
 
 /** Monto en su moneda: "$ 1.000", "US$ 120,50", "1.234,56 UVA". */
 export function fmtCur(n: number, currency?: string): string {
-  if (currency === 'USD') return 'US$ ' + usd.format(n);
-  if (currency === 'UVA') return uva.format(n) + ' UVA';
+  if (currency === 'USD') return 'US$ ' + usd.format(clean(n, 2));
+  if (currency === 'UVA') return uva.format(clean(n, 2)) + ' UVA';
   return fmt(n);
 }
 
 /** Cotización en pesos con centavos: "$ 1.675" o "$ 1.523,45". */
 export function fmtRate(n: number): string {
-  return '$ ' + uva.format(n).replace(/,00$/, '');
+  return '$ ' + uva.format(clean(n, 2)).replace(/,00$/, '');
 }

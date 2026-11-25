@@ -2,7 +2,7 @@ import { addMonths, diffMonths, monthRange, ymOf } from './dates';
 import { toARS } from './rates';
 import type { InstallmentEntry, Movement, MonthSummary, Plan, Rates, WalletState, YM } from './types';
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+const round2 = (n: number) => Math.round(n * 100) / 100 || 0;
 
 /** Cuota fija sin interés: total / cantidad de cuotas. */
 export function fixedInstallment(total: number, n: number): number {
