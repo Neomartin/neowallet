@@ -127,11 +127,17 @@
             onkeydown={(e) => e.key === 'Enter' && pick(b.d.ym)}
           />
           {#each b.segs as s, k}
-            <rect
-              x={b.cx - barW / 2} y={s.y} width={barW} height={s.h} fill={s.color}
-              rx={k === b.segs.length - 1 ? Math.min(6, barW / 4) : 0}
-              pointer-events="none"
-            />
+            {#if k === b.segs.length - 1}
+              <!-- El último tramo solo redondea arriba, para que se vea como una sola barra apilada. -->
+              {@const x0 = b.cx - barW / 2}
+              {@const r = Math.min(6, barW / 4, s.h)}
+              <path
+                d={`M${x0},${s.y + s.h}V${s.y + r}A${r},${r} 0 0 1 ${x0 + r},${s.y}H${x0 + barW - r}A${r},${r} 0 0 1 ${x0 + barW},${s.y + r}V${s.y + s.h}Z`}
+                fill={s.color} pointer-events="none"
+              />
+            {:else}
+              <rect x={b.cx - barW / 2} y={s.y} width={barW} height={s.h} fill={s.color} pointer-events="none" />
+            {/if}
           {/each}
           {#if i % labelEvery === 0}
             <text x={b.cx} y={height - 7} text-anchor="middle" class="xl" class:now={b.d.ym === current}>
