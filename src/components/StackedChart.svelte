@@ -1,11 +1,13 @@
 <script lang="ts">
+  import ZoomBar from './ZoomBar.svelte';
+  import { Zoom } from '../lib/zoom.svelte';
   import { monthShort } from '../lib/dates';
   import { fmtCompact } from '../lib/format';
   import { SERIES } from '../lib/series';
   import type { MonthSummary, YM } from '../lib/types';
 
   let {
-    data,
+    data: all,
     height = 300,
     selected = $bindable<YM | null>(null),
     showIncome = true,
@@ -21,6 +23,10 @@
   } = $props();
 
   let width = $state(0);
+  let host = $state<HTMLDivElement>();
+  const zoom = new Zoom();
+  $effect(() => zoom.setLen(all.length));
+  const data = $derived(all.slice(zoom.start, zoom.start + (zoom.count || all.length)));
 
   const pad = $derived({ top: 14, right: 6, bottom: 26, left: compact ? 6 : 46 });
   const innerW = $derived(Math.max(0, width - pad.left - pad.right));
@@ -70,6 +76,7 @@
   );
 
   function pick(ym: YM) {
+    if (zoom.dragged) return;
     selected = selected === ym ? null : ym;
   }
 
@@ -81,8 +88,15 @@
   }
 </script>
 
+<ZoomBar {zoom} />
 <div
   class="chart"
+  bind:this={host}
+  onwheel={(e) => host && zoom.wheel(e, pad.left, innerW, host)}
+  onpointerdown={(e) => zoom.down(e)}
+  onpointermove={(e) => host && zoom.move(e, slot, pad.left, innerW, host)}
+  onpointerup={(e) => zoom.up(e)}
+  onpointercancel={(e) => zoom.up(e)}
   style:height={height + 'px'}
   bind:clientWidth={width}
   role="toolbar"
@@ -146,14 +160,14 @@
 </div>
 
 <style>
-  .chart { position: relative; width: 100%; outline: none; border-radius: 12px; }
+  .chart { touch-action: pan-y; position: relative; width: 100%; outline: none; border-radius: 12px; }
   .chart:focus-visible { outline: 3px solid color-mix(in srgb, var(--cobalt) 45%, transparent); }
   svg { display: block; overflow: visible; }
   .grid { stroke: var(--line); stroke-width: 1; }
   .tick { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
   .xl { font-size: 11.5px; fill: var(--muted); font-weight: 500; }
   .xl.now { fill: var(--ink); font-weight: 800; }
-  .hit { fill: transparent; cursor: pointer; }
+  .hit { fill: transparent; cursor: pointer; outline: none; }
   .hit.sel { fill: color-mix(in srgb, var(--cobalt) 9%, transparent); }
   .bar { transition: opacity 0.15s; }
   .bar.dim { opacity: 0.45; }

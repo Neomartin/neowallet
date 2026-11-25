@@ -85,6 +85,9 @@
 
 <div class="sky-gap" aria-hidden="true"></div>
 
+<div class="herowrap">
+<span class="ring glow" aria-hidden="true"></span>
+<span class="ring" aria-hidden="true"></span>
 <section class="hero" aria-roledescription="carrusel" aria-label="Resumen por mes">
   <div class="track" bind:this={track} onscroll={onScroll}>
     {#each slides as sl, i (sl.ym)}
@@ -139,6 +142,7 @@
     <button class="hn" aria-label="Mes siguiente" disabled={slide === MONTHS_AHEAD - 1} onclick={() => goSlide(slide + 1)}><Icon name="chevR" size={18} /></button>
   </div>
 </section>
+</div>
 
 <div class="ratesline"><RatesBar /></div>
 
@@ -231,6 +235,18 @@
 </div>
 
 <style>
+  /* Borde fino que gira: azul parecido al de la tarjeta y un destello blanco, con un leve resplandor. */
+  @property --a { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+  .herowrap { position: relative; border-radius: 30px; }
+  .ring {
+    position: absolute; inset: -2px; border-radius: 30px; pointer-events: none;
+    background: conic-gradient(from var(--a), #3f5cf2 0deg, #6f89ff 70deg, #ffffff 150deg, #8fa4ff 205deg, #3f5cf2 290deg, #3f5cf2 360deg);
+    animation: spin 6s linear infinite;
+  }
+  .ring.glow { filter: blur(9px); opacity: 0.75; inset: -3px; }
+  @keyframes spin { to { --a: 360deg; } }
+  @media (prefers-reduced-motion: reduce) { .ring { animation: none; } }
+  .herowrap > .hero { position: relative; z-index: 1; }
   .sky-gap { height: clamp(96px, 16dvh, 150px); }
   .hero {
     background: var(--cobalt); color: #fff; border-radius: 28px;

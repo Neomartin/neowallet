@@ -1,16 +1,22 @@
 <script lang="ts">
+  import ZoomBar from './ZoomBar.svelte';
+  import { Zoom } from '../lib/zoom.svelte';
   import { monthShort } from '../lib/dates';
   import { fmtCompact } from '../lib/format';
   import type { MonthSummary, YM } from '../lib/types';
 
   let {
-    data,
+    data: all,
     height = 240,
     selected = $bindable<YM | null>(null),
     current,
   }: { data: MonthSummary[]; height?: number; selected?: YM | null; current?: YM } = $props();
 
   let width = $state(0);
+  let host = $state<HTMLDivElement>();
+  const zoom = new Zoom();
+  $effect(() => zoom.setLen(all.length));
+  const data = $derived(all.slice(zoom.start, zoom.start + (zoom.count || all.length)));
   const pad = { top: 14, right: 10, bottom: 26, left: 46 };
   const innerW = $derived(Math.max(0, width - pad.left - pad.right));
   const innerH = $derived(height - pad.top - pad.bottom);
@@ -33,11 +39,27 @@
     data.length ? `${line(key)}L${x(data.length - 1).toFixed(1)},${y(0).toFixed(1)}L${x(0).toFixed(1)},${y(0).toFixed(1)}Z` : '';
 
   const hasInvest = $derived(data.some((d) => d.invest > 0));
-  const pick = (ym: YM) => (selected = selected === ym ? null : ym);
+  const pick = (ym: YM) => {
+    if (zoom.dragged) return;
+    selected = selected === ym ? null : ym;
+  };
   const selIdx = $derived(data.findIndex((d) => d.ym === selected));
 </script>
 
-<div class="area" style:height={height + 'px'} bind:clientWidth={width}>
+<ZoomBar {zoom} />
+<div
+  class="area"
+  role="group"
+  aria-label="Gráfico de ingresos, gastos e inversión. Ctrl y rueda, o pellizcar, para acercar"
+  bind:this={host}
+  onwheel={(e) => host && zoom.wheel(e, pad.left, innerW, host)}
+  onpointerdown={(e) => zoom.down(e)}
+  onpointermove={(e) => host && zoom.move(e, step, pad.left, innerW, host)}
+  onpointerup={(e) => zoom.up(e)}
+  onpointercancel={(e) => zoom.up(e)}
+  style:height={height + 'px'}
+  bind:clientWidth={width}
+>
   {#if width > 0}
     <svg {width} {height} role="group" aria-label="Ingresos y gastos por mes">
       {#each ticks as t}
@@ -74,7 +96,7 @@
 </div>
 
 <style>
-  .area { width: 100%; }
+  .area { width: 100%; touch-action: pan-y; }
   svg { display: block; overflow: visible; }
   .grid { stroke: var(--line); stroke-width: 1; }
   .tick { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
