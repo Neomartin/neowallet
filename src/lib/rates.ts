@@ -5,7 +5,8 @@ import type { Currency, Rate, Rates } from './types';
 export const SOURCES = {
   USD: {
     url: 'https://dolarapi.com/v1/dolares/blue',
-    name: 'DolarApi (dólar blue)',
+    evo: 'https://api.bluelytics.com.ar/v2/evolution.json?days=15',
+    name: 'Bluelytics (dólar blue)',
     check: 'https://dolarhoy.com/cotizaciondolarblue',
     checkName: 'DolarHoy',
   },
@@ -29,18 +30,41 @@ async function getJSON(url: string, ms = 10000): Promise<unknown> {
   }
 }
 
-/** Dólar blue: { compra, venta, fechaActualizacion }. Usamos el de venta. */
-export async function fetchBlue(): Promise<Rate> {
-  const d = (await getJSON(SOURCES.USD.url)) as { compra?: number; venta?: number; fechaActualizacion?: string };
-  const venta = Number(d?.venta);
-  if (!isFinite(venta) || venta <= 0) throw new Error('Respuesta inesperada');
+/** Bluelytics: historial diario; da el valor más reciente y el del día anterior (para la flecha). */
+async function fetchBlueEvolution(): Promise<Rate> {
+  const list = (await getJSON(SOURCES.USD.evo)) as { source?: string; date?: string; value_sell?: number; value_buy?: number }[];
+  const blue = (Array.isArray(list) ? list : [])
+    .filter((x) => x && x.source === 'Blue' && x.date && Number(x.value_sell) > 0)
+    .sort((a, b) => (b.date! > a.date! ? 1 : -1));
+  if (!blue.length) throw new Error('Respuesta inesperada');
+  const last = blue[0];
+  const before = blue.find((x) => Number(x.value_sell) !== Number(last.value_sell) && x.date! < last.date!);
   return {
-    value: venta,
-    buy: Number(d.compra) || undefined,
-    date: d.fechaActualizacion || new Date().toISOString(),
+    value: Number(last.value_sell),
+    buy: Number(last.value_buy) || undefined,
+    prev: before ? Number(before.value_sell) : undefined,
+    date: last.date!,
     source: 'auto',
     fetchedAt: new Date().toISOString(),
   };
+}
+
+/** Dólar blue: Bluelytics (con variación) y, si falla, DolarApi { compra, venta, fechaActualizacion }. Usamos el de venta. */
+export async function fetchBlue(): Promise<Rate> {
+  try {
+    return await fetchBlueEvolution();
+  } catch {
+    const d = (await getJSON(SOURCES.USD.url)) as { compra?: number; venta?: number; fechaActualizacion?: string };
+    const venta = Number(d?.venta);
+    if (!isFinite(venta) || venta <= 0) throw new Error('Respuesta inesperada');
+    return {
+      value: venta,
+      buy: Number(d.compra) || undefined,
+      date: d.fechaActualizacion || new Date().toISOString(),
+      source: 'auto',
+      fetchedAt: new Date().toISOString(),
+    };
+  }
 }
 
 /** UVA: lista diaria [{ fecha, valor }]. Tomamos la de hoy o la última disponible. */
@@ -50,7 +74,10 @@ export async function fetchUva(): Promise<Rate> {
   const today = todayISO(); // fecha local: de noche, en UTC ya sería "mañana"
   const valid = list.filter((x) => x && typeof x.valor === 'number' && x.fecha <= today);
   const last = (valid.length ? valid : list).reduce((a, b) => (b.fecha > a.fecha ? b : a));
-  return { value: last.valor, date: last.fecha, source: 'auto', fetchedAt: new Date().toISOString() };
+  const prev = (valid.length ? valid : list)
+    .filter((x) => x.fecha < last.fecha && x.valor !== last.valor)
+    .reduce<{ fecha: string; valor: number } | undefined>((a, b) => (!a || b.fecha > a.fecha ? b : a), undefined);
+  return { value: last.valor, prev: prev?.valor, date: last.fecha, source: 'auto', fetchedAt: new Date().toISOString() };
 }
 
 /** Pesos por unidad: la cotización fijada del movimiento o, si no hay, la del día. */

@@ -11,6 +11,13 @@
   let open = $state<'USD' | 'UVA' | null>(null);
   let manual = $state<number | null>(null);
 
+  /** Subió = flecha roja hacia arriba; bajó = flecha verde hacia abajo. */
+  function trend(r: { value: number; prev?: number; source: string }) {
+    if (r.source === 'manual' || !r.prev || r.prev === r.value) return null;
+    const d = r.value - r.prev;
+    return { up: d > 0, diff: (d > 0 ? '+' : '−') + fmtRate(Math.abs(d)).replace('$ ', '') };
+  }
+
   const label = { USD: 'Dólar blue', UVA: 'UVA' };
 
   /** Monedas usadas por algún movimiento o plan sin cotización fija y sin cotización del día. */
@@ -58,9 +65,15 @@
     {#each items as c}
       {@const r = wallet.state.rates[c]}
       {@const st = wallet.rateStatus[c]}
-      <button class="chip" class:active={open === c} class:warn={!r} onclick={() => toggle(c)} aria-expanded={open === c}>
+      <button class="chip {c.toLowerCase()}" class:active={open === c} class:warn={!r} onclick={() => toggle(c)} aria-expanded={open === c}>
         <span class="lbl">{label[c]}</span>
         <b class="num">{r ? fmtRate(r.value) : '—'}</b>
+        {#if r && trend(r)}
+          {@const t = trend(r)!}
+          <span class="trend" class:upc={t.up} class:downc={!t.up} title={t.up ? 'Subió' : 'Bajó'}>
+            <Icon name={t.up ? 'up' : 'down'} size={14} />{t.diff}
+          </span>
+        {/if}
         <span class="when small">
           {#if st === 'loading'}<Spinner size={12} /> actualizando…{:else}{when(c)}{/if}
         </span>
@@ -121,8 +134,14 @@
     align-items: baseline; text-align: left; padding: 10px 14px; border-radius: var(--radius-m);
     border: 1.5px solid var(--line); background: var(--surface); min-height: 56px;
   }
-  .chip:hover { background: var(--field); }
-  .chip.active { border-color: var(--cobalt); }
+  .chip.usd { --tone: light-dark(#1f8a4c, #4ade80); background: color-mix(in srgb, var(--tone) 12%, var(--surface)); border-color: color-mix(in srgb, var(--tone) 45%, var(--line)); }
+  .chip.uva { --tone: light-dark(#6d4bd1, #b69cff); background: color-mix(in srgb, var(--tone) 12%, var(--surface)); border-color: color-mix(in srgb, var(--tone) 45%, var(--line)); }
+  .chip.usd .lbl, .chip.uva .lbl { color: var(--tone); }
+  .chip:hover { background: color-mix(in srgb, var(--tone, var(--muted)) 20%, var(--surface)); }
+  .trend { grid-column: 1 / -1; justify-self: end; display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; font-weight: 700; }
+  .upc { color: light-dark(#d62839, #ff6b78); }
+  .downc { color: light-dark(#1f8a4c, #4ade80); }
+  .chip.active { border-color: var(--tone, var(--cobalt)); }
   .chip.warn { border-style: dashed; }
   .lbl { font-size: 13px; color: var(--muted); font-weight: 600; }
   .chip b { font-family: var(--font-display); font-size: 18px; justify-self: end; }

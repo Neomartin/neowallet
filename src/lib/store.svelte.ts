@@ -47,7 +47,7 @@ export function normalize(input: unknown): WalletState | null {
   const ym = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}$/.test(v) ? v : undefined);
   const rate = (r: any): Rate | undefined =>
     r && pos(r.value)
-      ? { value: r.value, buy: pos(r.buy), date: str(r.date), source: r.source === 'manual' ? 'manual' : r.source === 'snapshot' ? 'snapshot' : 'auto', fetchedAt: r.fetchedAt ? str(r.fetchedAt) : undefined }
+      ? { value: r.value, buy: pos(r.buy), prev: pos(r.prev), date: str(r.date), source: r.source === 'manual' ? 'manual' : r.source === 'snapshot' ? 'snapshot' : 'auto', fetchedAt: r.fetchedAt ? str(r.fetchedAt) : undefined }
       : undefined;
   const rates: Rates = {};
   const rUsd = rate((o as any).rates?.USD);

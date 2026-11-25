@@ -11,6 +11,8 @@ export interface Rate {
   value: number;
   /** Para el dólar: precio de compra (el de venta va en value). */
   buy?: number;
+  /** Valor anterior (día previo distinto), para mostrar si subió o bajó. */
+  prev?: number;
   /** Fecha y hora de la cotización (ISO). */
   date: string;
   /** auto = de internet, manual = cargada a mano, snapshot = último valor conocido que viene con la app. */
