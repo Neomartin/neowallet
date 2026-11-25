@@ -78,6 +78,8 @@ export interface Plan {
   /** Tarjeta con la que se pagó. Sin valor = efectivo, débito o transferencia. */
   card?: string;
   note?: string;
+  /** Meses cuya cuota se marcó como pagada a mano. */
+  paidMonths?: YM[];
   /** Cambio local que todavía no llegó a la API. */
   unsynced?: 'create' | 'update';
 }

@@ -102,6 +102,7 @@ export function normalize(input: unknown): WalletState | null {
       date: /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : new Date().toISOString().slice(0, 10),
       card: p.card ? str(p.card) : undefined,
       note: p.note ? str(p.note) : undefined,
+      paidMonths: Array.isArray(p.paidMonths) ? (p.paidMonths.filter((x: unknown) => typeof x === 'string' && /^\d{4}-\d{2}$/.test(x)) as string[]) : undefined,
       unsynced: p.unsynced === 'create' || p.unsynced === 'update' ? p.unsynced : undefined,
     })),
   };
@@ -497,6 +498,18 @@ class Wallet {
     if (p.unsynced !== 'create') p.unsynced = 'update';
     this.#persist();
     return this.#syncItem('plans', id);
+  }
+
+  /** Marca (o desmarca) como pagada la cuota de un mes. Devuelve si quedó pagada. */
+  togglePaid(id: string, ym: string): boolean {
+    const p = this.state.plans.find((x) => x.id === id);
+    if (!p) return false;
+    const set = new Set(p.paidMonths ?? []);
+    const paid = !set.has(ym);
+    if (paid) set.add(ym);
+    else set.delete(ym);
+    void this.updatePlan(id, { paidMonths: set.size ? [...set].sort() : undefined });
+    return paid;
   }
 
   removePlan(id: string) {

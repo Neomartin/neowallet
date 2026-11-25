@@ -1,14 +1,17 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import { planProgress, planTotal } from '../lib/calc';
+  import PctRing from './PctRing.svelte';
+  import { installmentNumber, planProgress, planTotal } from '../lib/calc';
   import { addMonths, currentYM, monthName, monthShort } from '../lib/dates';
   import { fmt, fmtCur } from '../lib/format';
   import { toARS } from '../lib/rates';
   import { wallet } from '../lib/store.svelte';
   import type { Plan } from '../lib/types';
 
-  let { plan, onedit, ondelete, compact = false, at }: {
+  let { plan, onedit, ondelete, ontogglepaid, compact = false, at }: {
     plan: Plan;
+    /** Marcar o desmarcar como pagada la cuota del mes que se está mirando. */
+    ontogglepaid?: () => void;
     /** Mes desde el que se mira el plan (por defecto, el actual). */
     at?: string;
     onedit?: () => void;
@@ -23,10 +26,23 @@
   const color = $derived(plan.type === 'prestamo' ? 'var(--s-loans)' : 'var(--s-cuotas)');
   const foreign = $derived(!!plan.currency && plan.currency !== 'ARS');
   const cuotaARS = $derived(toARS(plan.installmentAmount, plan.currency, plan.fx, wallet.state.rates));
-  const pct = $derived(Math.round((prog.paid / plan.installments) * 100));
+  /** ¿Esta cuota aplica en el mes que se mira, y ya la marcaste como pagada? */
+  const hasCuota = $derived(installmentNumber(plan, view) > 0);
+  const markedPaid = $derived(hasCuota && !!plan.paidMonths?.includes(view));
+  /** Pagadas: las de meses anteriores al que se mira, más las marcadas a mano. */
+  const paidCount = $derived.by(() => {
+    let n = 0;
+    for (let i = 0; i < plan.installments; i++) {
+      const ym = addMonths(plan.firstMonth, i);
+      if (ym < view || plan.paidMonths?.includes(ym)) n++;
+    }
+    return n;
+  });
+  const pct = $derived(Math.round((paidCount / plan.installments) * 100));
+  const leftAmount = $derived((plan.installments - paidCount) * plan.installmentAmount);
 </script>
 
-<article class="plan" class:compact style:--c={color}>
+<article class="plan" class:compact class:paid={markedPaid && !compact} style:--c={color}>
   <header>
     <div class="title">
       <h3>{plan.description || (plan.type === 'prestamo' ? 'Préstamo' : 'Compra en cuotas')}</h3>
@@ -40,6 +56,9 @@
     </div>
   </header>
 
+  {#if markedPaid && !compact}
+    <p class="paidnote small"><Icon name="check" size={16} /> Cuota {installmentNumber(plan, view)} de {plan.installments} pagada en {monthName(view)}</p>
+  {:else}
   <div class="pips" role="img" aria-label={`${prog.paid} de ${plan.installments} cuotas pagadas`}>
     {#each Array(plan.installments) as _, i}
       <span
@@ -63,19 +82,29 @@
       <span class="muted">Termina en {monthName(prog.lastMonth)}</span>
     {/if}
   </div>
+  {/if}
 
   {#if !compact}
-    <dl class="stats">
-      <div><dt>Total</dt><dd class="num">{fmtCur(planTotal(plan), plan.currency)}</dd></div>
-      <div><dt>Falta pagar</dt><dd class="num">{fmtCur(prog.remainingAmount, plan.currency)}</dd></div>
-      <div><dt>Pagado</dt><dd class="num">{pct}%</dd></div>
-    </dl>
-    {#if onedit || ondelete}
-      <div class="actions">
-        {#if onedit}<button class="btn ghost small" onclick={onedit}><Icon name="edit" size={18} /> Editar</button>{/if}
-        {#if ondelete}<button class="btn danger small" onclick={ondelete}><Icon name="trash" size={18} /> Borrar</button>{/if}
-      </div>
+    {#if !markedPaid}
+      <dl class="stats">
+        <div><dt>Total</dt><dd class="num">{fmtCur(planTotal(plan), plan.currency)}</dd></div>
+        <div><dt>Falta pagar</dt><dd class="num">{fmtCur(leftAmount, plan.currency)}</dd></div>
+      </dl>
     {/if}
+    <div class="foot">
+      <PctRing {pct} size={60} />
+      {#if onedit || ondelete || (ontogglepaid && hasCuota)}
+        <div class="actions">
+          {#if ontogglepaid && hasCuota}
+            <button class="btn small paidbtn" class:on={markedPaid} aria-pressed={markedPaid} aria-label={markedPaid ? 'Quitar la marca de pagada' : 'Marcar como pagada'} title={markedPaid ? 'Quitar la marca de pagada' : 'Marcar como pagada'} onclick={ontogglepaid}>
+              <Icon name="check" size={18} /><span class="lbl">{markedPaid ? 'Pagada' : 'Marcar pagada'}</span>
+            </button>
+          {/if}
+          {#if onedit}<button class="btn ghost small" aria-label="Editar" title="Editar" onclick={onedit}><Icon name="edit" size={18} /><span class="lbl">Editar</span></button>{/if}
+          {#if ondelete}<button class="btn danger small" aria-label="Borrar" title="Borrar" onclick={ondelete}><Icon name="trash" size={18} /><span class="lbl">Borrar</span></button>{/if}
+        </div>
+      {/if}
+    </div>
   {/if}
 </article>
 
@@ -103,5 +132,20 @@
   .stats div { background: var(--field); border-radius: var(--radius-s); padding: 8px 10px; }
   dt { font-size: 12.5px; color: var(--muted); }
   dd { margin: 0; font-weight: 700; font-size: 15px; }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+  .paidbtn.on { background: color-mix(in srgb, var(--income) 18%, var(--surface)); color: var(--income); box-shadow: inset 0 0 0 1.5px var(--income); }
+  .paidnote { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--income); font-weight: 700; }
+  /* Pagada este mes: se ve atenuada y con menos datos, pero se puede deshacer. */
+  .plan.paid { border-left-color: color-mix(in srgb, var(--c) 35%, var(--line)); background: color-mix(in srgb, var(--surface) 70%, var(--field)); box-shadow: none; }
+  .plan.paid header, .plan.paid :global(.ring) { opacity: 0.55; }
+  .plan.paid h3 { text-decoration: line-through; text-decoration-thickness: 1px; }
+  /* Si la tarjeta es angosta (celular o dos columnas), los botones son solo iconos. */
+  .plan { container-type: inline-size; }
+  .actions .lbl { white-space: nowrap; }
+  @container (max-width: 470px) {
+    .actions .btn { width: 42px; min-height: 42px; padding: 0; justify-content: center; }
+    .actions .lbl { display: none; }
+  }
 </style>

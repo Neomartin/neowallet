@@ -26,7 +26,8 @@
         (only ? installmentNumber(p, only) > 0 : view === 'all' || (view === 'active' ? !prog.finished : prog.finished)),
       )
       .sort((a, b) => diffMonths(b.prog.lastMonth, a.prog.lastMonth))
-      .map(({ p }) => p),
+      .map(({ p }) => p)
+      .sort((a, b) => byPaid(isPaid(a, listView), isPaid(b, listView))),
   );
   const thisMonth = $derived(installmentsInMonth(wallet.state.plans, now, wallet.state.rates).reduce((s, e) => s + e.amount, 0));
   const remaining = $derived(
@@ -41,7 +42,8 @@
   const monthEntries = $derived(
     installmentsInMonth(wallet.state.plans, month, wallet.state.rates)
       .filter((e) => kind === 'all' || e.plan.type === kind)
-      .sort((a, b) => b.amount - a.amount),
+      .sort((a, b) => b.amount - a.amount)
+      .sort((a, b) => byPaid(isPaid(a.plan, month), isPaid(b.plan, month))),
   );
   const monthTotal = $derived(monthEntries.reduce((s, e) => s + e.amount, 0));
   const prevTotal = $derived(
@@ -61,6 +63,18 @@
       }, 0),
   );
   const step = (n: number) => (month = addMonths(month, n));
+
+  /** Mes que se mira en cada tarjeta de la lista "Todas hacia adelante". */
+  const listView = $derived(only || now);
+  const isPaid = (p: Plan, ym: string) => !!p.paidMonths?.includes(ym) && installmentNumber(p, ym) > 0;
+  const byPaid = (a: boolean, b: boolean) => Number(a) - Number(b);
+
+  function togglePaid(p: Plan, ym: string) {
+    const nowPaid = wallet.togglePaid(p.id, ym);
+    toasts.show(nowPaid ? `Cuota de ${monthName(ym)} marcada como pagada` : 'Se quitó la marca de pagada', {
+      label: 'Deshacer', icon: 'repeat', run: () => void wallet.togglePaid(p.id, ym),
+    });
+  }
 
   function remove(p: Plan) {
     const r = wallet.removePlan(p.id);
@@ -130,7 +144,7 @@
   {#if monthEntries.length}
     <div class="list">
       {#each monthEntries as e (e.plan.id)}
-        <PlanCard plan={e.plan} at={month} onedit={() => router.go('nuevo', { plan: e.plan.id })} ondelete={() => remove(e.plan)} />
+        <PlanCard plan={e.plan} at={month} ontogglepaid={() => togglePaid(e.plan, month)} onedit={() => router.go('nuevo', { plan: e.plan.id })} ondelete={() => remove(e.plan)} />
       {/each}
     </div>
   {:else}
@@ -140,7 +154,7 @@
   {#if only}<p class="small muted onlynote">Las que se pagan en <b class="cap">{monthName(only)}</b>: {list.length}.</p>{/if}
   <div class="list">
     {#each list as p (p.id)}
-      <PlanCard plan={p} at={only || undefined} onedit={() => router.go('nuevo', { plan: p.id })} ondelete={() => remove(p)} />
+      <PlanCard plan={p} at={only || undefined} ontogglepaid={() => togglePaid(p, listView)} onedit={() => router.go('nuevo', { plan: p.id })} ondelete={() => remove(p)} />
     {/each}
   </div>
 {:else}
