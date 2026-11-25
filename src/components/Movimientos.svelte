@@ -12,12 +12,12 @@
 
   let ym = $state(currentYM());
   let filter = $state<'all' | 'expense' | 'income'>('all');
-  let category = $state('');
+  let cats = $state<string[]>([]);
   let query = $state('');
 
   const q = $derived(query.trim().toLowerCase());
   const matches = (desc: string, cat: string) =>
-    (!category || cat === category) && (!q || desc.toLowerCase().includes(q) || cat.toLowerCase().includes(q));
+    (!cats.length || cats.includes(cat)) && (!q || desc.toLowerCase().includes(q) || cat.toLowerCase().includes(q));
 
   const inMonth = $derived(wallet.state.movements.filter((m) => movementInMonth(m, ym)));
   const fixed = $derived(
@@ -43,7 +43,21 @@
     return groups;
   });
   const sum = $derived(summarize(wallet.state, ym));
-  const allCats = $derived([...wallet.state.categories.expense, ...wallet.state.categories.income]);
+  const allCats = $derived(
+    [...new Set(
+      filter === 'expense'
+        ? wallet.state.categories.expense
+        : filter === 'income'
+          ? wallet.state.categories.income
+          : [...wallet.state.categories.expense, ...wallet.state.categories.income],
+    )],
+  );
+  // Al cambiar de tipo se descartan las categorías que ya no aplican.
+  $effect(() => {
+    const keep = cats.filter((c) => allCats.includes(c));
+    if (keep.length !== cats.length) cats = keep;
+  });
+  const toggleCat = (c: string) => (cats = cats.includes(c) ? cats.filter((x) => x !== c) : [...cats, c]);
   const nothing = $derived(!fixed.length && !cuotas.length && !byDay.length);
   const usesForeign = $derived(
     wallet.state.movements.some((m) => m.currency) || wallet.state.plans.some((p) => p.currency),
@@ -78,16 +92,19 @@
     <button aria-pressed={filter === 'expense'} onclick={() => (filter = 'expense')}>Gastos</button>
     <button aria-pressed={filter === 'income'} onclick={() => (filter = 'income')}>Ingresos</button>
   </div>
-  <select class="input" bind:value={category} aria-label="Categoría">
-    <option value="">Todas las categorías</option>
-    {#each allCats as c}<option value={c}>{c}</option>{/each}
-  </select>
   <input class="input" type="search" placeholder="Buscar" bind:value={query} aria-label="Buscar" />
+</div>
+
+<div class="catbar" role="group" aria-label="Categorías">
+  <button class="cat" aria-pressed={cats.length === 0} onclick={() => (cats = [])}>Todas</button>
+  {#each allCats as c (c)}
+    <button class="cat" aria-pressed={cats.includes(c)} onclick={() => toggleCat(c)}>{c}</button>
+  {/each}
 </div>
 
 {#if nothing}
   <div class="empty">
-    <p>No hay movimientos en {monthName(ym)}{q || category || filter !== 'all' ? ' con esos filtros' : ''}.</p>
+    <p>No hay movimientos en {monthName(ym)}{q || cats.length || filter !== 'all' ? ' con esos filtros' : ''}.</p>
     <button class="btn small" onclick={() => router.go('nuevo')}>Cargar movimiento</button>
   </div>
 {/if}
@@ -158,7 +175,15 @@
   .neg { color: var(--negative); }
   .ratesline { margin-bottom: 16px; }
   .filters { display: grid; gap: 10px; margin-bottom: 18px; }
-  @media (min-width: 720px) { .filters { grid-template-columns: auto minmax(0, 220px) minmax(0, 1fr); align-items: center; } }
+  @media (min-width: 720px) { .filters { grid-template-columns: auto minmax(0, 1fr); align-items: center; } }
+  .catbar { display: flex; gap: 8px; margin: 0 -4px 18px; padding: 2px 4px; overflow-x: auto; scrollbar-width: none; }
+  .catbar::-webkit-scrollbar { display: none; }
+  @media (min-width: 900px) { .catbar { flex-wrap: wrap; overflow: visible; } }
+  .cat {
+    flex: none; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line);
+    background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap;
+  }
+  .cat[aria-pressed='true'] { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
   section { margin-bottom: 18px; }
   .group { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--muted); margin: 0 0 8px 4px; font-family: var(--font-body); font-weight: 700; }
   .group.day { text-transform: capitalize; }

@@ -4,6 +4,8 @@
   import PlanCard from './PlanCard.svelte';
   import Amount from './Amount.svelte';
   import RatesBar from './RatesBar.svelte';
+  import Legend from './Legend.svelte';
+  import { chartFilter } from '../lib/chartFilter.svelte';
   import { endingPlans, movementInMonth, planProgress, projection, summarize } from '../lib/calc';
   import { currentYM, dayLabel, monthName, monthOnly } from '../lib/dates';
   import { fmt } from '../lib/format';
@@ -71,14 +73,20 @@
       <h2>Próximos 6 meses</h2>
       <button class="btn ghost small" onclick={() => router.go('proyeccion')}>Ver más</button>
     </div>
-    <ul class="legend small">
-      {#each SERIES as ser}<li><span class="dot" style:background={ser.color}></span>{ser.label}</li>{/each}
-      <li><span class="dot line"></span>Ingresos</li>
-    </ul>
+    <Legend />
     <StackedChart data={next} height={210} bind:selected current={now} />
     <p class="small muted readout">
       {#if sel}
-        {monthName(sel.ym)}: gastos <b class="num">{fmt(sel.expenses)}</b>, de los cuales <b class="num">{fmt(sel.cuotas + sel.loans)}</b> son cuotas y préstamos.
+        <span class="rd-month">{monthName(sel.ym)}</span>
+        <span class="rd-list">
+          {#each SERIES.filter((x) => chartFilter.shown(x.key)) as x (x.key)}
+            <span class="rd"><i style:background={x.color}></i>{x.label} <b class="num">{fmt(sel[x.key])}</b></span>
+          {/each}
+          {#if chartFilter.shown('income')}<span class="rd"><i class="ln"></i>Ingresos <b class="num">{fmt(sel.income)}</b></span>{/if}
+        </span>
+        {#if SERIES.some((x) => !chartFilter.shown(x.key))}
+          <span class="rd-total">Total de lo que ves: <b class="num">{fmt(SERIES.filter((x) => chartFilter.shown(x.key)).reduce((t, x) => t + sel[x.key], 0))}</b></span>
+        {/if}
       {:else}
         Tocá un mes para ver el detalle.
       {/if}
@@ -166,10 +174,14 @@
     .chart-card { grid-row: span 2; }
   }
   .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; padding: 0; margin: 0 0 8px; color: var(--muted); }
-  .legend li { display: inline-flex; align-items: center; gap: 6px; }
-  .dot.line { height: 3px; width: 14px; border-radius: 2px; background: var(--s-income); }
-  .readout { margin-top: 10px; min-height: 2.6em; }
+  .readout { margin-top: 10px; min-height: 2.6em; display: grid; gap: 6px; }
+  .rd-month { text-transform: capitalize; font-weight: 700; color: var(--ink); }
+  .rd-list { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .rd { display: inline-flex; align-items: center; gap: 6px; }
+  .rd i { width: 10px; height: 10px; border-radius: 3px; }
+  .rd i.ln { height: 4px; width: 12px; background: var(--s-income); }
+  .rd b { color: var(--ink); }
+  .rd-total { color: var(--ink); }
   .plans { display: grid; gap: 10px; }
   .ending { margin-top: 12px; }
   .rows { list-style: none; margin: 0; padding: 0; }

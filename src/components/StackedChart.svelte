@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { chartFilter } from '../lib/chartFilter.svelte';
   import { monthShort } from '../lib/dates';
   import { fmtCompact } from '../lib/format';
   import { SERIES } from '../lib/series';
@@ -34,8 +35,11 @@
     return step * p;
   }
 
+  const visible = $derived(SERIES.filter((s) => chartFilter.shown(s.key)));
+  const incomeOn = $derived(showIncome && chartFilter.shown('income'));
+  const stackTotal = (d: MonthSummary) => visible.reduce((t, s) => t + d[s.key], 0);
   const max = $derived(
-    niceMax(Math.max(1, ...data.map((d) => Math.max(d.expenses, showIncome ? d.income : 0))) * 1.05),
+    niceMax(Math.max(1, ...data.map((d) => Math.max(stackTotal(d), incomeOn ? d.income : 0))) * 1.05),
   );
   const ticks = $derived([0, 0.25, 0.5, 0.75, 1].map((t) => t * max));
   const slot = $derived(data.length ? innerW / data.length : 0);
@@ -47,7 +51,7 @@
     data.map((d, i) => {
       const cx = pad.left + slot * i + slot / 2;
       let acc = 0;
-      const segs = SERIES.map((s) => {
+      const segs = visible.map((s) => {
         const v = d[s.key];
         const y0 = y(acc);
         acc += v;
@@ -120,7 +124,7 @@
         </g>
       {/each}
 
-      {#if showIncome && data.some((d) => d.income > 0)}
+      {#if incomeOn && data.some((d) => d.income > 0)}
         <path d={incomePath} class="income" />
         {#each bars as b}
           <circle cx={b.cx} cy={y(b.d.income)} r={compact ? 2.5 : 3.5} class="income-dot" />

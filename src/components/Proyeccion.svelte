@@ -1,5 +1,7 @@
 <script lang="ts">
   import StackedChart from './StackedChart.svelte';
+  import Legend from './Legend.svelte';
+  import { chartFilter } from '../lib/chartFilter.svelte';
   import { endingPlans, installmentsInMonth, projection } from '../lib/calc';
   import { addMonths, currentYM, monthName, monthShort } from '../lib/dates';
   import { fmt } from '../lib/format';
@@ -15,7 +17,11 @@
   const from = $derived(addMonths(now, fromOffset));
   const data = $derived(projection(wallet.state, from, months));
   const sel = $derived(data.find((d) => d.ym === selected) ?? null);
-  const selEntries = $derived(sel ? installmentsInMonth(wallet.state.plans, sel.ym, wallet.state.rates) : []);
+  const selEntries = $derived(
+    sel
+      ? installmentsInMonth(wallet.state.plans, sel.ym, wallet.state.rates).filter((e) => chartFilter.shown(e.plan.type === 'prestamo' ? 'loans' : 'cuotas'))
+      : [],
+  );
 
   const first = $derived(data[0]);
   const last = $derived(data.at(-1));
@@ -60,10 +66,7 @@
 </div>
 
 <section class="card chart">
-  <ul class="legend small">
-    {#each SERIES as s}<li><span class="dot" style:background={s.color}></span>{s.label}</li>{/each}
-    <li><span class="dot line"></span>Ingresos</li>
-  </ul>
+  <Legend />
   <StackedChart {data} height={340} bind:selected current={now} />
 
   <div class="detail">
@@ -73,8 +76,8 @@
         <p class="num" class:neg={sel.balance < 0}>Balance {fmt(sel.balance)}</p>
       </div>
       <dl class="break">
-        <div><dt>Ingresos</dt><dd class="num inc">{fmt(sel.income)}</dd></div>
-        {#each SERIES as s}
+        {#if chartFilter.shown('income')}<div><dt>Ingresos</dt><dd class="num inc">{fmt(sel.income)}</dd></div>{/if}
+        {#each SERIES.filter((x) => chartFilter.shown(x.key)) as s (s.key)}
           <div><dt><span class="dot" style:background={s.color}></span>{s.label}</dt><dd class="num">{fmt(sel[s.key])}</dd></div>
         {/each}
       </dl>
@@ -144,9 +147,6 @@
   .controls { display: flex; flex-wrap: wrap; gap: 8px; }
   .controls .seg { flex: 1 1 260px; }
   .controls .seg button { padding: 0 14px; }
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; padding: 0; margin: 0 0 10px; color: var(--muted); }
-  .legend li { display: inline-flex; align-items: center; gap: 6px; }
-  .dot.line { height: 3px; width: 14px; border-radius: 2px; background: var(--s-income); }
   .detail { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); min-height: 64px; }
   .d-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
   .d-head h2 { text-transform: capitalize; }
