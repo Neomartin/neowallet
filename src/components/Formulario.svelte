@@ -1,6 +1,8 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import RatesBar from './RatesBar.svelte';
+  import Spinner from './Spinner.svelte';
+  import type { SaveResult } from '../lib/store.svelte';
   import type { Currency } from '../lib/types';
   import { unitRate } from '../lib/rates';
   import { amortization, fixedInstallment, frenchInstallment } from '../lib/calc';
@@ -115,12 +117,24 @@
   const planCuota = $derived(type === 'prestamo' ? loanCuota : cuotasCuota);
   const timeline = $derived(Array.from({ length: Math.min(nInt, 60) }, (_, i) => addMonths(firstMonth, i)));
 
-  const valid = $derived(
-    type === 'expense' || type === 'income'
-      ? (amount ?? 0) > 0 && !!category && (fxMode === 'live' || !foreign || (fx ?? 0) > 0)
-      : (fxMode === 'live' || !foreign || (fx ?? 0) > 0) && nInt >= 1 && planCuota > 0 && !!category && /^\d{4}-\d{2}$/.test(firstMonth) &&
-        (type === 'cuotas' || (principal ?? 0) > 0),
-  );
+  /** Qué falta para poder guardar. Vacío = está todo. */
+  const missing = $derived.by(() => {
+    if (type === 'expense' || type === 'income') {
+      if (!((amount ?? 0) > 0)) return 'Falta el monto';
+      if (!/^\d{4}-\d{2}$/.test(billMonth)) return 'Elegí el mes de pago';
+    } else {
+      if (type === 'cuotas' && !(planCuota > 0)) return mode === 'total' ? 'Falta el total de la compra' : 'Falta el valor de cada cuota';
+      if (type === 'prestamo' && !((principal ?? 0) > 0)) return 'Falta el monto del préstamo';
+      if (!(nInt >= 1)) return 'Falta la cantidad de cuotas';
+      if (type === 'prestamo' && knowCuota && !(planCuota > 0)) return 'Falta el valor de cada cuota';
+      if (!/^\d{4}-\d{2}$/.test(firstMonth)) return 'Elegí el mes de la primera cuota';
+    }
+    if (!category) return 'Elegí una categoría';
+    if (foreign && fxMode === 'fixed' && !((fx ?? 0) > 0)) return 'Falta la cotización fija';
+    return '';
+  });
+  const valid = $derived(!missing);
+  let saving = $state(false);
 
   function ensureCategory() {
     if (!cats.includes(category)) {
@@ -140,47 +154,62 @@
     ensureCategory();
   }
 
-  function save(e: SubmitEvent) {
-    e.preventDefault();
-    if (!valid) return;
-    const desc = description.trim();
-    if (type === 'expense' || type === 'income') {
-      const data = {
-        kind: type,
-        description: desc,
-        amount: amount ?? 0,
-        currency: foreign ? currency : undefined,
-        fx: foreign && fxMode === 'fixed' ? (fx ?? undefined) : undefined,
-        billMonth: billMonth !== ymOf(date) ? billMonth : undefined,
-        category,
-        date,
-        recurring,
-        endMonth: recurring && endMonth ? endMonth : undefined,
-        note: note.trim() || undefined,
-      };
-      if (editMov) wallet.updateMovement(editMov.id, data);
-      else wallet.addMovement(data);
-      toasts.show(editMov ? 'Cambios guardados' : type === 'income' ? 'Ingreso guardado' : 'Gasto guardado');
-      router.go(editMov ? 'movimientos' : 'inicio');
+  function report(r: SaveResult, okText: string) {
+    if (r === 'failed') {
+      toasts.show('Guardado en este dispositivo. No hubo conexión con la API; se vuelve a intentar al abrir la app.');
     } else {
-      const data = {
-        type,
-        description: desc || (type === 'prestamo' ? 'Préstamo' : 'Compra en cuotas'),
-        category,
-        principal: type === 'prestamo' ? (principal ?? 0) : cuotasTotal,
-        installments: nInt,
-        installmentAmount: Math.round(planCuota * 100) / 100,
-        rate: type === 'prestamo' ? (rate ?? 0) : undefined,
-        currency: foreign ? currency : undefined,
-        fx: foreign && fxMode === 'fixed' ? (fx ?? undefined) : undefined,
-        firstMonth,
-        date,
-        note: note.trim() || undefined,
-      };
-      if (editPlan) wallet.updatePlan(editPlan.id, data);
-      else wallet.addPlan(data);
-      toasts.show(editPlan ? 'Cambios guardados' : `${nInt} cuotas de ${fmtCur(planCuota, currency)} guardadas`);
-      router.go('cuotas');
+      toasts.show(okText);
+    }
+  }
+
+  async function save(e: SubmitEvent) {
+    e.preventDefault();
+    if (saving) return;
+    if (!valid) {
+      toasts.show(missing);
+      return;
+    }
+    saving = true;
+    try {
+      const desc = description.trim();
+      if (type === 'expense' || type === 'income') {
+        const data = {
+          kind: type,
+          description: desc,
+          amount: amount ?? 0,
+          currency: foreign ? currency : undefined,
+          fx: foreign && fxMode === 'fixed' ? (fx ?? undefined) : undefined,
+          billMonth: billMonth !== ymOf(date) ? billMonth : undefined,
+          category,
+          date,
+          recurring,
+          endMonth: recurring && endMonth ? endMonth : undefined,
+          note: note.trim() || undefined,
+        };
+        const r = editMov ? await wallet.updateMovement(editMov.id, data) : await wallet.addMovement(data);
+        report(r, editMov ? 'Cambios guardados' : type === 'income' ? 'Ingreso guardado' : 'Gasto guardado');
+        router.go(editMov ? 'movimientos' : 'inicio');
+      } else {
+        const data = {
+          type,
+          description: desc || (type === 'prestamo' ? 'Préstamo' : 'Compra en cuotas'),
+          category,
+          principal: type === 'prestamo' ? (principal ?? 0) : cuotasTotal,
+          installments: nInt,
+          installmentAmount: Math.round(planCuota * 100) / 100,
+          rate: type === 'prestamo' ? (rate ?? 0) : undefined,
+          currency: foreign ? currency : undefined,
+          fx: foreign && fxMode === 'fixed' ? (fx ?? undefined) : undefined,
+          firstMonth,
+          date,
+          note: note.trim() || undefined,
+        };
+        const r = editPlan ? await wallet.updatePlan(editPlan.id, data) : await wallet.addPlan(data);
+        report(r, editPlan ? 'Cambios guardados' : `${nInt} cuotas de ${fmtCur(planCuota, currency)} guardadas`);
+        router.go('cuotas');
+      }
+    } finally {
+      saving = false;
     }
   }
 
@@ -198,11 +227,17 @@
 </script>
 
 <div class="wrap">
-  <div class="top">
+  <!-- Barra fija arriba: el botón Guardar queda a mano aunque el teclado tape el resto. -->
+  <div class="savebar">
     <h1>{editing ? 'Editar' : 'Cargar'}</h1>
-    {#if editing}
-      <button class="btn ghost small" onclick={() => history.length > 1 ? history.back() : router.go('inicio')}>Cancelar</button>
-    {/if}
+    <div class="bar-actions">
+      {#if editing}
+        <button type="button" class="btn ghost" onclick={() => (history.length > 1 ? history.back() : router.go('inicio'))}>Cancelar</button>
+      {/if}
+      <button class="btn save" type="submit" form="entry-form" aria-disabled={!valid} disabled={saving}>
+        {#if saving}<Spinner /> Guardando{:else}Guardar{/if}
+      </button>
+    </div>
   </div>
 
   <div class="seg types" role="group" aria-label="Tipo de movimiento">
@@ -212,7 +247,7 @@
     <button type="button" aria-pressed={type === 'prestamo'} disabled={editing && type !== 'prestamo'} onclick={() => setType('prestamo')}>Préstamo</button>
   </div>
 
-  <form class="layout" onsubmit={save}>
+  <form class="layout" id="entry-form" onsubmit={save} novalidate>
     <div class="fields card">
       <div class="field">
         <span>Moneda</span>
@@ -439,8 +474,9 @@
         </div>
       {/if}
 
-      <button class="btn submit" type="submit" disabled={!valid}>
-        {editing ? 'Guardar cambios' : type === 'prestamo' ? 'Guardar préstamo' : isPlan ? 'Guardar cuotas' : type === 'income' ? 'Guardar ingreso' : 'Guardar gasto'}
+      {#if missing}<p class="small missing" role="status">{missing}</p>{/if}
+      <button class="btn submit" type="submit" aria-disabled={!valid} disabled={saving}>
+        {#if saving}<Spinner /> Guardando{:else}{editing ? 'Guardar cambios' : type === 'prestamo' ? 'Guardar préstamo' : isPlan ? 'Guardar cuotas' : type === 'income' ? 'Guardar ingreso' : 'Guardar gasto'}{/if}
       </button>
       {#if editing}
         <button type="button" class="btn danger" onclick={remove}><Icon name="trash" size={18} /> Borrar</button>
@@ -451,7 +487,16 @@
 
 <style>
   .wrap { max-width: 980px; }
-  .top { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 16px; }
+  .savebar {
+    position: sticky; top: 0; z-index: 25; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: calc(env(safe-area-inset-top) + 10px) 0 10px; margin-bottom: 8px;
+    background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  }
+  .savebar h1 { font-size: clamp(24px, 6vw, 34px); }
+  .bar-actions { display: flex; gap: 8px; align-items: center; }
+  .save { min-width: 128px; box-shadow: 0 8px 18px -10px var(--cobalt); }
+  .btn[aria-disabled='true'] { opacity: 0.55; }
+  .missing { color: var(--negative); font-weight: 600; text-align: center; }
   .types { margin-bottom: 16px; }
   .types button { font-size: 14.5px; padding: 0 4px; }
   .types button:disabled { opacity: 0.4; cursor: default; }

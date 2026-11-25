@@ -1,6 +1,9 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import RatesBar from './RatesBar.svelte';
+  import Spinner from './Spinner.svelte';
+  import { track } from '../lib/busy.svelte';
+  import { apiBase, DEFAULT_API, inClaude as runsInClaude, setApiBase } from '../lib/config';
   import { normalize, wallet } from '../lib/store.svelte';
   import { toasts } from '../lib/toast.svelte';
   import { todayISO } from '../lib/dates';
@@ -10,6 +13,11 @@
   let importText = $state('');
   let importError = $state('');
   let confirmReset = $state(false);
+  let resetting = $state(false);
+  let importing = $state(false);
+  let downloading = $state(false);
+  let apiUrl = $state(apiBase());
+  let testing = $state(false);
   let downloads = $state<{ save(o: { filename: string; data: string | Blob }): Promise<unknown> } | null>(null);
   const inClaude = typeof (globalThis as any).claude?.use === 'function';
 
@@ -45,37 +53,84 @@
   }
 
   async function download() {
-    if (downloads) {
-      try {
-        await downloads.save({ filename: filename(), data: json() });
-      } catch {
-        toasts.show('La descarga se canceló.');
+    downloading = true;
+    try {
+      if (downloads) {
+        try {
+          await track(downloads.save({ filename: filename(), data: json() }));
+        } catch {
+          toasts.show('La descarga se canceló.');
+        }
+        return;
       }
-      return;
+      const url = URL.createObjectURL(new Blob([json()], { type: 'application/json' }));
+      const a = Object.assign(document.createElement('a'), { href: url, download: filename() });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } finally {
+      downloading = false;
     }
-    const url = URL.createObjectURL(new Blob([json()], { type: 'application/json' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: filename() });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function doImport(text: string) {
+  async function doImport(text: string) {
     importError = '';
+    let parsed: ReturnType<typeof normalize> = null;
     try {
-      const s = normalize(JSON.parse(text));
-      if (!s) throw new Error();
-      s.sample = false;
-      wallet.replaceAll(s);
-      importText = '';
-      toasts.show(`Importado: ${s.movements.length} movimientos y ${s.plans.length} planes de cuotas`);
+      parsed = normalize(JSON.parse(text));
     } catch {
+      parsed = null;
+    }
+    if (!parsed) {
       importError = 'El texto no es una copia válida de NeoWallet.';
+      return;
+    }
+    importing = true;
+    try {
+      const n = `${parsed.movements.length} movimientos y ${parsed.plans.length} planes de cuotas`;
+      const r = await wallet.replaceAll(parsed);
+      importText = '';
+      toasts.show(r === 'failed' ? `Restaurado en este dispositivo (${n}). No se pudo subir todo a la API.` : `Restaurado: ${n}`);
+    } finally {
+      importing = false;
+    }
+  }
+
+  async function resetAll() {
+    resetting = true;
+    try {
+      await wallet.startEmpty();
+      confirmReset = false;
+      toasts.show('Datos borrados');
+    } finally {
+      resetting = false;
+    }
+  }
+
+  async function connect(e?: SubmitEvent) {
+    e?.preventDefault();
+    const url = apiUrl.trim();
+    if (url && !/^https:\/\/\S+$/.test(url)) {
+      toasts.show('La URL tiene que empezar con https://');
+      return;
+    }
+    setApiBase(url);
+    testing = true;
+    try {
+      if (!url) {
+        await wallet.loadRemote();
+        toasts.show('API desactivada. Los datos quedan en este dispositivo.');
+        return;
+      }
+      const ok = await wallet.loadRemote();
+      toasts.show(ok ? 'Conectado a la API' : 'No se pudo conectar. Revisá la URL y que tengas internet.');
+    } finally {
+      testing = false;
     }
   }
 
   async function onFile(e: Event) {
     const f = (e.currentTarget as HTMLInputElement).files?.[0];
-    if (f) doImport(await f.text());
+    if (f) await doImport(await track(f.text()));
   }
 </script>
 
@@ -86,6 +141,31 @@
     <h2>Cotizaciones</h2>
     <p class="muted">El dólar blue se toma de DolarApi y la UVA de ArgentinaDatos (datos del BCRA). Se actualizan solas al abrir la app; tocá una para actualizarla o cargarla a mano.</p>
     <RatesBar />
+  </section>
+
+  <section class="card">
+    <h2>Conexión con la API</h2>
+    <p class="muted">Los movimientos y los planes de cuotas se guardan en esta API cada vez que cargás, editás o borrás algo. Si no hay conexión, quedan en este dispositivo y se suben después.</p>
+    <form class="api" onsubmit={connect}>
+      <label class="field">
+        <span>URL base</span>
+        <input class="input" type="url" inputmode="url" placeholder={DEFAULT_API} bind:value={apiUrl} autocapitalize="off" spellcheck="false" />
+      </label>
+      <div class="btns">
+        <button class="btn" type="submit" disabled={testing}>
+          {#if testing}<Spinner /> Probando{:else}Guardar y probar{/if}
+        </button>
+        {#if wallet.pending}
+          <button type="button" class="btn ghost" disabled={testing || wallet.apiStatus === 'loading'} onclick={() => connect()}>
+            Subir {wallet.pending} pendientes
+          </button>
+        {/if}
+      </div>
+    </form>
+    <p class="small status" class:err={wallet.apiStatus === 'error'}>
+      {#if wallet.apiStatus === 'ok'}Conectada.{:else if wallet.apiStatus === 'error'}Sin conexión con la API.{:else if wallet.apiStatus === 'loading'}<Spinner size={14} /> Conectando…{:else if runsInClaude()}Desactivada en la página de Claude, que bloquea las conexiones a otros sitios. Funciona en GitHub Pages o en tu computadora.{:else}Desactivada: solo se guarda en este dispositivo.{/if}
+      {#if wallet.pending} {wallet.pending} cambios sin subir.{/if}
+    </p>
   </section>
 
   <section class="card">
@@ -123,7 +203,9 @@
     <div class="btns">
       <button class="btn ghost" onclick={copy}><Icon name="copy" size={18} /> Copiar datos</button>
       {#if !inClaude || downloads}
-        <button class="btn ghost" onclick={download}><Icon name="down" size={18} /> Descargar archivo</button>
+        <button class="btn ghost" onclick={download} disabled={downloading}>
+          {#if downloading}<Spinner />{:else}<Icon name="down" size={18} />{/if} Descargar archivo
+        </button>
       {/if}
     </div>
 
@@ -134,7 +216,9 @@
     </label>
     <textarea class="input" rows="3" placeholder="O pegá acá los datos copiados" bind:value={importText}></textarea>
     {#if importError}<p class="err small">{importError}</p>{/if}
-    <button class="btn" disabled={!importText.trim()} onclick={() => doImport(importText)}>Restaurar</button>
+    <button class="btn" disabled={!importText.trim() || importing} onclick={() => doImport(importText)}>
+      {#if importing}<Spinner /> Restaurando{:else}Restaurar{/if}
+    </button>
     <p class="small muted">Restaurar reemplaza todo lo que tenés cargado ahora.</p>
   </section>
 
@@ -143,8 +227,10 @@
     <p class="muted">Borra todos los movimientos y cuotas. Las categorías se mantienen.</p>
     {#if confirmReset}
       <div class="btns">
-        <button class="btn danger" onclick={() => { wallet.startEmpty(); confirmReset = false; toasts.show('Datos borrados'); }}>Sí, borrar todo</button>
-        <button class="btn ghost" onclick={() => (confirmReset = false)}>Cancelar</button>
+        <button class="btn danger" disabled={resetting} onclick={resetAll}>
+          {#if resetting}<Spinner /> Borrando{:else}Sí, borrar todo{/if}
+        </button>
+        <button class="btn ghost" disabled={resetting} onclick={() => (confirmReset = false)}>Cancelar</button>
       </div>
     {:else}
       <div class="btns">
@@ -171,5 +257,8 @@
   .file { position: relative; overflow: hidden; justify-self: start; }
   .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
   .err { color: var(--negative); }
+  .api { display: grid; gap: 12px; }
+  .status { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--muted); }
+  .status.err { color: var(--negative); }
   textarea.input { min-height: 90px; resize: vertical; font-family: ui-monospace, monospace; font-size: 14px; }
 </style>

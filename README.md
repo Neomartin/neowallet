@@ -29,6 +29,16 @@ Hecha con **Svelte 5 + Vite + TypeScript**, solo frontend.
 
 El workflow `.github/workflows/deploy.yml` construye y publica la app en cada push a `main`. Hay que activar **Settings → Pages → Source: GitHub Actions** (en cuentas gratuitas, el repo tiene que ser público).
 
+## API (mockapi)
+
+Movimientos y planes de cuotas se guardan en una API REST provisoria ([mockapi.io](https://mockapi.io)), en los recursos `movements` y `plans`. Cada alta, edición o borrado se envía en el momento.
+
+- La URL base se puede cambiar o desactivar en **Ajustes → Conexión con la API**. El valor por defecto está en `src/lib/config.ts`.
+- Si no hay conexión, el cambio queda en el dispositivo y se sube al volver a abrir la app o desde Ajustes.
+- La primera vez, si la API está vacía y hay datos propios en el dispositivo, se suben.
+- Dentro de la página de Claude la API queda desactivada, porque el navegador bloquea las conexiones a otros sitios.
+- mockapi no tiene autenticación: cualquiera con la URL puede leer y escribir. Es solo para esta etapa.
+
 ## Dónde se guardan los datos
 
 - Siempre en el navegador (`localStorage`).

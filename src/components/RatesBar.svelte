@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import Spinner from './Spinner.svelte';
   import { SOURCES } from '../lib/rates';
   import { fmtRate } from '../lib/format';
   import { wallet } from '../lib/store.svelte';
@@ -56,7 +57,9 @@
       <button class="chip" class:active={open === c} class:warn={!r} onclick={() => toggle(c)} aria-expanded={open === c}>
         <span class="lbl">{label[c]}</span>
         <b class="num">{r ? fmtRate(r.value) : '—'}</b>
-        <span class="when small">{st === 'loading' ? 'actualizando…' : when(c)}</span>
+        <span class="when small">
+          {#if st === 'loading'}<Spinner size={12} /> actualizando…{:else}{when(c)}{/if}
+        </span>
       </button>
     {/each}
   </div>
@@ -83,8 +86,7 @@
           {/if}
         </p>
         <button class="btn small" disabled={st === 'loading'} onclick={() => wallet.refreshRates(true, open!)}>
-          <span class:spin={st === 'loading'}><Icon name="repeat" size={16} /></span>
-          {st === 'loading' ? 'Actualizando' : 'Actualizar'}
+          {#if st === 'loading'}<Spinner size={16} /> Actualizando{:else}<Icon name="repeat" size={16} /> Actualizar{/if}
         </button>
       </div>
       {#if st === 'error'}
@@ -117,7 +119,7 @@
   .chip.warn { border-style: dashed; }
   .lbl { font-size: 13px; color: var(--muted); font-weight: 600; }
   .chip b { font-family: var(--font-display); font-size: 18px; justify-self: end; }
-  .when { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; }
+  .when { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; }
   .panel { display: grid; gap: 12px; padding: 14px; border-radius: var(--radius-m); background: var(--field); }
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
   .row p { flex: 1 1 220px; }
@@ -126,6 +128,4 @@
   .manual .input { background: var(--surface); }
   .err { color: var(--negative); }
   .err a { color: inherit; font-weight: 700; }
-  .spin { display: inline-grid; animation: spin 0.9s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
 </style>

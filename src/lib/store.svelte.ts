@@ -1,11 +1,20 @@
 import { emptyState, sampleState } from './sample';
+import { api, ApiError, toRemote, type Resource } from './api';
+import { track } from './busy.svelte';
+import { apiBase } from './config';
 import { fetchBlue, fetchUva, isStale } from './rates';
+import { toasts } from './toast.svelte';
 import type { Currency, Movement, Plan, Rate, Rates, WalletState } from './types';
 import { uid } from './format';
 
 const LS_KEY = 'neowallet:v1';
 
 type SyncStatus = 'local' | 'connecting' | 'synced' | 'saving' | 'offline';
+type ApiStatus = 'idle' | 'loading' | 'ok' | 'error';
+/** Resultado de guardar: en la API, solo en este dispositivo (API desactivada) o con error. */
+export type SaveResult = 'saved' | 'local' | 'failed';
+
+type Item = Movement | Plan;
 
 function readLocal(): WalletState | null {
   try {
@@ -65,6 +74,7 @@ export function normalize(input: unknown): WalletState | null {
       recurring: Boolean(m.recurring),
       endMonth: /^\d{4}-\d{2}$/.test(m.endMonth) ? m.endMonth : undefined,
       note: m.note ? str(m.note) : undefined,
+      unsynced: m.unsynced === 'create' || m.unsynced === 'update' ? m.unsynced : undefined,
     })),
     plans: o.plans.map((p: any): Plan => ({
       id: str(p.id) || uid(),
@@ -80,6 +90,7 @@ export function normalize(input: unknown): WalletState | null {
       firstMonth: /^\d{4}-\d{2}$/.test(p.firstMonth) ? p.firstMonth : new Date().toISOString().slice(0, 7),
       date: /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : new Date().toISOString().slice(0, 10),
       note: p.note ? str(p.note) : undefined,
+      unsynced: p.unsynced === 'create' || p.unsynced === 'update' ? p.unsynced : undefined,
     })),
   };
 }
@@ -87,15 +98,43 @@ export function normalize(input: unknown): WalletState | null {
 class Wallet {
   state = $state<WalletState>(readLocal() ?? sampleState());
   sync = $state<SyncStatus>('local');
+  apiStatus = $state<ApiStatus>(apiBase() ? 'loading' : 'idle');
+  /** true mientras se hace la primera carga desde la API. */
+  loading = $state(true);
   rateStatus = $state<Record<'USD' | 'UVA', 'idle' | 'loading' | 'ok' | 'error'>>({ USD: 'idle', UVA: 'idle' });
 
   #remote: { set(d: Record<string, unknown>): Promise<void> } | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #writing = false;
   #dirty = false;
+  #deleting = new Map<string, Promise<boolean>>();
+  #undone = new Set<string>();
 
   constructor() {
-    this.#connect().finally(() => this.refreshRates());
+    this.#init();
+    // Si algo tarda demasiado, mostramos igual lo que hay guardado en este dispositivo.
+    setTimeout(() => (this.loading = false), 6000);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => {
+        if (this.pending) this.loadRemote();
+      });
+    }
+  }
+
+  async #init() {
+    await track(this.#connect());
+    this.refreshRates();
+    await this.loadRemote();
+    this.loading = false;
+  }
+
+  /** Cantidad de cambios que todavía no llegaron a la API. */
+  get pending() {
+    return this.state.movements.filter((m) => m.unsynced).length + this.state.plans.filter((p) => p.unsynced).length;
+  }
+
+  #list(res: Resource): Item[] {
+    return res === 'movements' ? this.state.movements : this.state.plans;
   }
 
   // ——— cotizaciones ———
@@ -110,7 +149,7 @@ class Wallet {
       if (this.rateStatus[c] === 'loading') continue;
       this.rateStatus[c] = 'loading';
       jobs.push(
-        (c === 'USD' ? fetchBlue() : fetchUva())
+        track(c === 'USD' ? fetchBlue() : fetchUva())
           .then((r) => {
             this.state.rates[c] = r;
             this.rateStatus[c] = 'ok';
@@ -131,7 +170,7 @@ class Wallet {
     this.#persist();
   }
 
-  // ——— persistencia ———
+  // ——— persistencia local y en la cuenta de Claude ———
 
   #persist() {
     const snap = $state.snapshot(this.state) as WalletState;
@@ -149,7 +188,7 @@ class Wallet {
     this.sync = 'saving';
     try {
       const snap = $state.snapshot(this.state) as WalletState;
-      await this.#remote.set({ state: snap as unknown as Record<string, unknown>, updatedAt: Date.now() });
+      await track(this.#remote.set({ state: snap as unknown as Record<string, unknown>, updatedAt: Date.now() }));
       this.sync = 'synced';
     } catch {
       this.sync = 'offline';
@@ -196,6 +235,183 @@ class Wallet {
     }
   }
 
+  // ——— API (mockapi): movimientos y planes ———
+
+  /**
+   * Trae movimientos y planes de la API y sube lo que haya quedado pendiente.
+   * Si la API está vacía y hay datos propios en este dispositivo, los sube (primera vez).
+   */
+  async loadRemote(): Promise<boolean> {
+    if (!apiBase()) {
+      this.apiStatus = 'idle';
+      return false;
+    }
+    this.apiStatus = 'loading';
+    try {
+      const withId = (r: Record<string, unknown>) => ({ ...r, id: String(r.id ?? '') });
+      const [rm, rp] = await Promise.all([api.list('movements'), api.list('plans')]);
+      const remote = normalize({ movements: rm.map(withId), plans: rp.map(withId) })!;
+      const local = $state.snapshot(this.state) as WalletState;
+      const remoteEmpty = !remote.movements.length && !remote.plans.length;
+
+      if (local.sample) {
+        // Con datos de ejemplo no se sube nada: si la API tiene datos, esos mandan.
+        if (!remoteEmpty) {
+          this.state.sample = false;
+          this.state.movements = remote.movements;
+          this.state.plans = remote.plans;
+          this.#persist();
+        }
+        this.apiStatus = 'ok';
+        return true;
+      }
+
+      const migrate = remoteEmpty && local.movements.length + local.plans.length > 0;
+      const pendM = migrate ? local.movements : local.movements.filter((m) => m.unsynced);
+      const pendP = migrate ? local.plans : local.plans.filter((p) => p.unsynced);
+      const [movements, mFailed] = await this.#push('movements', remote.movements, pendM);
+      const [plans, pFailed] = await this.#push('plans', remote.plans, pendP);
+      this.state.movements = movements as Movement[];
+      this.state.plans = plans as Plan[];
+      this.#persist();
+      const failed = mFailed || pFailed;
+      this.apiStatus = failed ? 'error' : 'ok';
+      if (migrate && !failed) toasts.show(`Subí ${pendM.length + pendP.length} registros a la API`);
+      return !failed;
+    } catch {
+      this.apiStatus = 'error';
+      return false;
+    }
+  }
+
+  /** Sube los pendientes. Devuelve la lista final y si alguno falló. */
+  async #push(res: Resource, base: Item[], pending: Item[]): Promise<[Item[], boolean]> {
+    const out = [...base];
+    let failed = false;
+    for (const item of pending) {
+      const idx = out.findIndex((x) => x.id === item.id);
+      try {
+        if (item.unsynced === 'update' && idx >= 0) {
+          await api.update(res, item.id, toRemote(res, item, true));
+          out[idx] = { ...item, unsynced: undefined } as Item;
+        } else {
+          const saved = await api.create(res, toRemote(res, item));
+          const created = { ...item, id: String(saved.id), unsynced: undefined } as Item;
+          if (idx >= 0) out[idx] = created;
+          else out.push(created);
+        }
+      } catch {
+        failed = true;
+        const keep = { ...item, unsynced: item.unsynced ?? 'create' } as Item;
+        if (idx >= 0) out[idx] = keep;
+        else out.push(keep);
+      }
+    }
+    return [out, failed];
+  }
+
+  /** Sube un movimiento o plan que se acaba de crear o modificar. */
+  async #syncItem(res: Resource, id: string): Promise<SaveResult> {
+    if (!apiBase()) return 'local';
+    const list = this.#list(res);
+    const item = list.find((x) => x.id === id);
+    if (!item?.unsynced) return 'saved';
+    try {
+      if (item.unsynced === 'create') {
+        const saved = await api.create(res, toRemote(res, item));
+        const serverId = String(saved.id);
+        if (!this.#list(res).includes(item)) {
+          // Lo borraron mientras se subía: lo sacamos también de la API.
+          api.remove(res, serverId).catch(() => {});
+          return 'saved';
+        }
+        item.id = serverId;
+      } else {
+        try {
+          await api.update(res, item.id, toRemote(res, item, true));
+        } catch (e) {
+          if (!(e instanceof ApiError && e.status === 404)) throw e;
+          // Ya no existía en la API (lo borraron desde afuera): lo creamos de nuevo.
+          const saved = await api.create(res, toRemote(res, item));
+          item.id = String(saved.id);
+        }
+      }
+      item.unsynced = undefined;
+      this.apiStatus = 'ok';
+      this.#persist();
+      return 'saved';
+    } catch {
+      this.apiStatus = 'error';
+      this.#persist();
+      return 'failed';
+    }
+  }
+
+  /** Borra en la API. Si falla, el registro vuelve a la lista. */
+  #remoteDelete(res: Resource, item: Item) {
+    if (!apiBase() || item.unsynced === 'create') return;
+    const p = api
+      .remove(res, item.id)
+      .then(() => true)
+      .catch((e) => e instanceof ApiError && e.status === 404);
+    this.#deleting.set(item.id, p);
+    p.then((deleted) => {
+      this.#deleting.delete(item.id);
+      if (deleted) {
+        this.apiStatus = 'ok';
+        return;
+      }
+      this.apiStatus = 'error';
+      if (this.#undone.delete(item.id)) return; // ya lo deshicieron: sigue en la API
+      this.#list(res).push({ ...item, unsynced: undefined } as Item);
+      this.#persist();
+      toasts.show('No se pudo borrar en la API. Lo volví a mostrar.');
+    });
+  }
+
+  async #deleteMany(res: Resource, ids: string[]) {
+    let failed = 0;
+    for (let i = 0; i < ids.length; i += 3) {
+      const results = await Promise.all(
+        ids.slice(i, i + 3).map((id) =>
+          api.remove(res, id).then(
+            () => true,
+            (e) => e instanceof ApiError && e.status === 404,
+          ),
+        ),
+      );
+      failed += results.filter((ok) => !ok).length;
+    }
+    if (failed) toasts.show(`No se pudieron borrar ${failed} registros en la API.`);
+    return failed === 0;
+  }
+
+  /** Ids de los registros que existen en la API (no los creados sin conexión). */
+  #remoteIds(res: Resource) {
+    if (this.state.sample) return [];
+    return this.#list(res).filter((x) => x.unsynced !== 'create').map((x) => x.id);
+  }
+
+  async #restore(res: Resource, item: Item): Promise<SaveResult> {
+    const inflight = this.#deleting.get(item.id);
+    if (inflight) {
+      // El borrado todavía está en camino: esperamos para saber si el registro sigue en la API.
+      this.#undone.add(item.id);
+      const deleted = await inflight;
+      if (!deleted) {
+        if (!this.#list(res).some((x) => x.id === item.id)) this.#list(res).push({ ...item });
+        this.#persist();
+        return 'saved';
+      }
+      this.#undone.delete(item.id);
+    }
+    if (this.#list(res).some((x) => x.id === item.id)) return 'saved';
+    const copy = { ...item, id: uid(), unsynced: 'create' } as Item;
+    this.#list(res).push(copy);
+    this.#persist();
+    return this.#syncItem(res, copy.id);
+  }
+
   // ——— acciones ———
 
   #clearSample() {
@@ -206,19 +422,21 @@ class Wallet {
     }
   }
 
-  addMovement(m: Omit<Movement, 'id'>) {
+  async addMovement(m: Omit<Movement, 'id' | 'unsynced'>): Promise<SaveResult> {
     this.#clearSample();
-    const item = { ...m, id: uid() };
+    const item: Movement = { ...m, id: uid(), unsynced: 'create' };
     this.state.movements.push(item);
     this.#persist();
-    return item;
+    return this.#syncItem('movements', item.id);
   }
 
-  updateMovement(id: string, patch: Partial<Movement>) {
+  async updateMovement(id: string, patch: Partial<Movement>): Promise<SaveResult> {
     const m = this.state.movements.find((x) => x.id === id);
-    if (!m) return;
+    if (!m) return 'failed';
     Object.assign(m, patch);
+    if (m.unsynced !== 'create') m.unsynced = 'update';
     this.#persist();
+    return this.#syncItem('movements', id);
   }
 
   removeMovement(id: string) {
@@ -226,27 +444,29 @@ class Wallet {
     if (i < 0) return null;
     const [removed] = this.state.movements.splice(i, 1);
     this.#persist();
+    this.#remoteDelete('movements', removed);
     return removed;
   }
 
   restoreMovement(m: Movement) {
-    this.state.movements.push(m);
-    this.#persist();
+    return this.#restore('movements', m);
   }
 
-  addPlan(p: Omit<Plan, 'id'>) {
+  async addPlan(p: Omit<Plan, 'id' | 'unsynced'>): Promise<SaveResult> {
     this.#clearSample();
-    const item = { ...p, id: uid() };
+    const item: Plan = { ...p, id: uid(), unsynced: 'create' };
     this.state.plans.push(item);
     this.#persist();
-    return item;
+    return this.#syncItem('plans', item.id);
   }
 
-  updatePlan(id: string, patch: Partial<Plan>) {
+  async updatePlan(id: string, patch: Partial<Plan>): Promise<SaveResult> {
     const p = this.state.plans.find((x) => x.id === id);
-    if (!p) return;
+    if (!p) return 'failed';
     Object.assign(p, patch);
+    if (p.unsynced !== 'create') p.unsynced = 'update';
     this.#persist();
+    return this.#syncItem('plans', id);
   }
 
   removePlan(id: string) {
@@ -254,12 +474,12 @@ class Wallet {
     if (i < 0) return null;
     const [removed] = this.state.plans.splice(i, 1);
     this.#persist();
+    this.#remoteDelete('plans', removed);
     return removed;
   }
 
   restorePlan(p: Plan) {
-    this.state.plans.push(p);
-    this.#persist();
+    return this.#restore('plans', p);
   }
 
   setCategories(kind: 'income' | 'expense', list: string[]) {
@@ -267,19 +487,47 @@ class Wallet {
     this.#persist();
   }
 
-  replaceAll(s: WalletState) {
+  /** Reemplaza todo (restaurar una copia): borra lo que había en la API y sube lo nuevo. */
+  async replaceAll(s: WalletState): Promise<SaveResult> {
+    const oldM = this.#remoteIds('movements');
+    const oldP = this.#remoteIds('plans');
     if (!s.rates.USD && !s.rates.UVA) s.rates = $state.snapshot(this.state.rates);
+    s.sample = false;
+    s.movements = s.movements.map((m) => ({ ...m, id: uid(), unsynced: 'create' as const }));
+    s.plans = s.plans.map((p) => ({ ...p, id: uid(), unsynced: 'create' as const }));
     this.state = s;
     this.#persist();
+    if (!apiBase()) return 'local';
+    try {
+      await Promise.all([this.#deleteMany('movements', oldM), this.#deleteMany('plans', oldP)]);
+      const [movements, mFailed] = await this.#push('movements', [], $state.snapshot(this.state.movements) as Movement[]);
+      const [plans, pFailed] = await this.#push('plans', [], $state.snapshot(this.state.plans) as Plan[]);
+      this.state.movements = movements as Movement[];
+      this.state.plans = plans as Plan[];
+      this.#persist();
+      this.apiStatus = mFailed || pFailed ? 'error' : 'ok';
+      return mFailed || pFailed ? 'failed' : 'saved';
+    } catch {
+      this.apiStatus = 'error';
+      return 'failed';
+    }
   }
 
-  startEmpty() {
+  /** Borra todos los movimientos y planes (también en la API). Se mantienen categorías y cotizaciones. */
+  async startEmpty(): Promise<SaveResult> {
+    const idsM = this.#remoteIds('movements');
+    const idsP = this.#remoteIds('plans');
     const cats = $state.snapshot(this.state.categories);
     const rates = $state.snapshot(this.state.rates);
     this.state = { ...emptyState(), categories: cats, rates };
     this.#persist();
+    if (!apiBase() || (!idsM.length && !idsP.length)) return apiBase() ? 'saved' : 'local';
+    const [a, b] = await Promise.all([this.#deleteMany('movements', idsM), this.#deleteMany('plans', idsP)]);
+    this.apiStatus = a && b ? 'ok' : 'error';
+    return a && b ? 'saved' : 'failed';
   }
 
+  /** Datos de ejemplo: solo en este dispositivo, no se suben a la API. */
   loadSample() {
     const rates = $state.snapshot(this.state.rates);
     this.state = { ...sampleState(), rates };

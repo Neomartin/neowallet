@@ -1,6 +1,8 @@
 <script lang="ts">
   import Icon from './components/Icon.svelte';
   import Toasts from './components/Toasts.svelte';
+  import BusyBar from './components/BusyBar.svelte';
+  import Spinner from './components/Spinner.svelte';
   import Inicio from './components/Inicio.svelte';
   import Movimientos from './components/Movimientos.svelte';
   import Formulario from './components/Formulario.svelte';
@@ -8,6 +10,7 @@
   import Proyeccion from './components/Proyeccion.svelte';
   import Ajustes from './components/Ajustes.svelte';
   import { router, type Route } from './lib/router.svelte';
+  import { busy } from './lib/busy.svelte';
   import { wallet } from './lib/store.svelte';
 
   const nav: { route: Route; label: string; icon: string }[] = [
@@ -18,16 +21,21 @@
     { route: 'proyeccion', label: 'Proyección', icon: 'chart' },
   ];
 
-  const syncLabel = $derived(
-    {
+  const syncLabel = $derived.by(() => {
+    if (busy.active) return 'Sincronizando…';
+    if (wallet.apiStatus === 'ok') return wallet.pending ? `${wallet.pending} cambios sin subir` : 'Guardado en la API';
+    if (wallet.apiStatus === 'error') return 'Sin conexión con la API. Guardado en este dispositivo';
+    return {
       local: 'Guardado en este navegador',
       connecting: 'Conectando…',
       synced: 'Guardado en tu cuenta',
       saving: 'Guardando…',
       offline: 'Sin conexión, guardado en este navegador',
-    }[wallet.sync],
-  );
+    }[wallet.sync];
+  });
 </script>
+
+<BusyBar />
 
 <div class="shell">
   <aside class="rail">
@@ -57,16 +65,22 @@
       >
         <Icon name="gear" /><span>Ajustes</span>
       </a>
-      <p class="sync small muted"><Icon name="cloud" size={16} /> {syncLabel}</p>
+      <p class="sync small muted">
+        {#if busy.active}<Spinner size={16} />{:else}<Icon name="cloud" size={16} />{/if}
+        {syncLabel}
+      </p>
     </div>
   </aside>
 
-  <header class="topbar">
+  <header class="topbar" class:hide={router.route === 'nuevo'}>
     <a class="brand" href="#inicio" onclick={(e) => { e.preventDefault(); router.go('inicio'); }}>
       <span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>
       NeoWallet
     </a>
-    <button class="icon-btn" aria-label="Ajustes" onclick={() => router.go('ajustes')}><Icon name="gear" /></button>
+    <span class="top-right">
+      {#if busy.active}<span class="busy-chip" role="status"><Spinner size={16} label="Sincronizando" /></span>{/if}
+      <button class="icon-btn" aria-label="Ajustes" onclick={() => router.go('ajustes')}><Icon name="gear" /></button>
+    </span>
   </header>
 
   <main>
@@ -77,6 +91,12 @@
       </div>
     {/if}
 
+    {#if wallet.loading}
+      <div class="loading" role="status">
+        <Spinner size={30} />
+        <p>Cargando tus datos…</p>
+      </div>
+    {:else}
     {#key router.route + JSON.stringify(router.params)}
       <div class="view">
         {#if router.route === 'inicio'}
@@ -94,6 +114,7 @@
         {/if}
       </div>
     {/key}
+    {/if}
   </main>
 
   <nav class="tabbar" aria-label="Secciones">
@@ -139,6 +160,13 @@
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   }
 
+  .topbar.hide { display: none; }
+  .top-right { display: inline-flex; align-items: center; gap: 4px; }
+  .busy-chip { display: inline-grid; place-items: center; width: 36px; height: 36px; color: var(--cobalt); }
+  .loading {
+    display: grid; justify-items: center; align-content: center; gap: 14px; min-height: 55dvh;
+    color: var(--muted); font-weight: 600;
+  }
   .sample-note {
     display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between;
     padding: 10px 10px 10px 16px; margin-bottom: 16px; border-radius: var(--radius-m);
@@ -170,7 +198,7 @@
   /* riel lateral (escritorio) */
   .rail { display: none; }
   @media (min-width: 900px) {
-    .topbar, .tabbar { display: none; }
+    .topbar, .tabbar, .topbar.hide { display: none; }
     .shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); }
     .rail {
       display: flex; flex-direction: column; gap: 28px; position: sticky; top: 0; height: 100dvh;

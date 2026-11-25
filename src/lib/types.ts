@@ -43,6 +43,8 @@ export interface Movement {
   /** Último mes (inclusive) de un fijo. Vacío = sin fin. */
   endMonth?: YM;
   note?: string;
+  /** Cambio local que todavía no llegó a la API. */
+  unsynced?: 'create' | 'update';
 }
 
 export type PlanType = 'cuotas' | 'prestamo';
@@ -69,6 +71,8 @@ export interface Plan {
   /** Fecha de la compra o del préstamo "YYYY-MM-DD". */
   date: string;
   note?: string;
+  /** Cambio local que todavía no llegó a la API. */
+  unsynced?: 'create' | 'update';
 }
 
 export interface Categories {
