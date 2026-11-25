@@ -107,7 +107,12 @@
   <div class="track" bind:this={track} onscroll={onScroll}>
     {#each slides as sl, i (sl.ym)}
       <div class="slide" role="group" aria-label={monthName(sl.ym)} aria-hidden={i !== slide}>
-        <p class="month">Gastos de <span class="mname">{monthName(sl.ym)}</span></p>
+        <div class="monthrow">
+          <p class="month">Gastos de <span class="mname">{monthName(sl.ym)}</span></p>
+          <button class="detailbtn" aria-expanded={showFigures} aria-label={showFigures ? 'Ocultar detalle' : 'Ver detalle'} title={showFigures ? 'Ocultar detalle' : 'Ver detalle'} onclick={() => (showFigures = !showFigures)}>
+            <Icon name={showFigures ? 'up' : 'down'} size={18} />
+          </button>
+        </div>
         <h1 class="balance num">{fmt(sl.s.expenses)}</h1>
         <p class="sub">
           {#if sl.s.income > 0}
@@ -125,10 +130,6 @@
             {/if}
           {/each}
         </div>
-        <button class="detailbtn" aria-expanded={showFigures} onclick={() => (showFigures = !showFigures)}>
-          {showFigures ? 'Ocultar detalle' : 'Ver detalle'}
-          <Icon name={showFigures ? 'up' : 'down'} size={14} />
-        </button>
         {#if showFigures}
         <dl class="figures">
           <div><dt>Ingresos</dt><dd class="num">{fmt(sl.s.income)}</dd></div>
@@ -291,8 +292,9 @@
   .sub { opacity: 0.85; max-width: 46ch; }
   .meter { display: flex; height: 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); overflow: hidden; gap: 2px; }
   .meter span { display: block; height: 100%; }
-  .detailbtn { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: #fff; font-size: 12.5px; font-weight: 600; }
-  .detailbtn:hover { background: rgba(255, 255, 255, 0.22); }
+  .monthrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0; }
+  .detailbtn { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: none; border: 0; color: #fff; opacity: 0.6; margin-right: -4px; }
+  .detailbtn:hover, .detailbtn:focus-visible { opacity: 1; background: rgba(255, 255, 255, 0.14); }
   .figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
   .figures div { background: rgba(255, 255, 255, 0.1); border-radius: 14px; padding: 8px 12px; }
   .figures dt { font-size: 12px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
