@@ -23,7 +23,7 @@
       const pesos = inv.filter((m) => m.currency !== 'USD').reduce((t, m) => t + m.amount, 0);
       const usd = inv.filter((m) => m.currency === 'USD').reduce((t, m) => t + m.amount, 0);
       const usdARS = inv.filter((m) => m.currency === 'USD').reduce((t, m) => t + movementARS(m, wallet.state.rates), 0);
-      return { ym, s: sm, pesos, usd, usdARS, pct: sm.income > 0 ? Math.min(100, Math.round((sm.expenses / sm.income) * 100)) : 0 };
+      return { ym, s: sm, pesos, usd, usdARS, pct: sm.income > 0 ? Math.round((sm.expenses / sm.income) * 100) : 0 };
     }),
   );
   let slide = $state(0);
@@ -116,7 +116,11 @@
         <h1 class="balance num">{fmt(sl.s.expenses)}</h1>
         <p class="sub">
           {#if sl.s.income > 0}
-            Es el {sl.pct}% de lo que {i === 0 ? 'entró' : 'entra'} este mes.
+            {#if sl.pct > 100}
+              Es el {sl.pct}% de lo que {i === 0 ? 'entró' : 'entra'}: te pasás {sl.pct - 100}%.
+            {:else}
+              Es el {sl.pct}% de lo que {i === 0 ? 'entró' : 'entra'} este mes.
+            {/if}
           {:else if i === 0}
             Cargá tus ingresos para ver cuánto te queda.
           {:else}
@@ -305,13 +309,14 @@
   .pair b { font-family: var(--font-display); font-size: clamp(16px, 4.2vw, 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pair small { opacity: 0.8; font-weight: 500; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .inv b { color: #ffd84d; }
-  .inv { gap: 4px; }
+  .pair > .inv { gap: 4px; padding: 10px 6px; }
+  .inv > span, .inv > small { padding-inline: 6px; }
   .inv .line { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 2px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.14); }
   .inv em { font-style: normal; font-weight: 500; opacity: 0.85; font-size: 12px; }
   .inv .line b { font-size: clamp(14px, 3.8vw, 17px); }
   .rest b { justify-self: start; padding: 5px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.14); }
-  .rest.pos b { color: #12e36e; }
-  .rest.neg b { color: #ff2e4f; }
+  .rest.pos b { color: #4df0a0; background: rgba(2, 70, 44, 0.6); }
+  .rest.neg b { color: #ff8a9c; background: rgba(120, 10, 40, 0.55); }
   .figures dd { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: clamp(15px, 3.4vw, 20px); }
 
   .ratesline { margin-top: 16px; }
