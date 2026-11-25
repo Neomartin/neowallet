@@ -2,6 +2,7 @@
   import StackedChart from './StackedChart.svelte';
   import Legend from './Legend.svelte';
   import AreaChart from './AreaChart.svelte';
+  import Icon from './Icon.svelte';
   import { endingPlans, installmentsInMonth, projection } from '../lib/calc';
   import { addMonths, currentYM, monthName, monthShort } from '../lib/dates';
   import { fmt } from '../lib/format';
@@ -16,6 +17,29 @@
 
   const from = $derived(addMonths(now, fromOffset));
   const data = $derived(projection(wallet.state, from, months));
+  /** Mes anterior al primero de la tabla, para poder comparar también la primera fila. */
+  const before = $derived(projection(wallet.state, addMonths(from, -1), 1)[0]);
+  type Dl = { up: boolean; good: boolean; txt: string };
+  /** Variación contra el mes anterior. goodUp: subir es bueno (ingresos, balance); en gastos y cuotas es al revés. */
+  function delta(cur: number, prev: number | undefined, goodUp: boolean): Dl | null {
+    if (prev === undefined || prev === cur || prev === 0) return null;
+    const pct = ((cur - prev) / Math.abs(prev)) * 100;
+    const a = Math.abs(pct);
+    const txt = a < 1 ? '<1%' : (a < 10 ? a.toFixed(1).replace('.', ',') : Math.round(a)) + '%';
+    return { up: pct > 0, good: (pct > 0) === goodUp, txt };
+  }
+  const rows = $derived(
+    data.map((d, i) => {
+      const p = i === 0 ? before : data[i - 1];
+      return {
+        d,
+        inc: delta(d.income, p?.income, true),
+        exp: delta(d.expenses, p?.expenses, false),
+        cuo: delta(d.cuotas + d.loans, p ? p.cuotas + p.loans : undefined, false),
+        bal: delta(d.balance, p?.balance, true),
+      };
+    }),
+  );
   const sel = $derived(data.find((d) => d.ym === selected) ?? null);
   const selEntries = $derived(
     sel
@@ -64,6 +88,12 @@
     </div>
   </div>
 </div>
+
+{#snippet dl(x: Dl | null)}
+  {#if x}
+    <span class="dl" class:good={x.good} class:bad={!x.good} title={x.up ? 'Sube' : 'Baja'}><Icon name={x.up ? 'up' : 'down'} size={11} />{x.txt}</span>
+  {/if}
+{/snippet}
 
 <section class="card chart">
   <Legend />
@@ -144,13 +174,14 @@
       <table>
         <thead><tr><th>Mes</th><th>Ingresos</th><th>Gastos</th><th>Cuotas</th><th>Balance</th></tr></thead>
         <tbody>
-          {#each data as d (d.ym)}
+          {#each rows as r (r.d.ym)}
+            {@const d = r.d}
             <tr class:now={d.ym === now} class:sel={d.ym === selected} onclick={() => (selected = d.ym)}>
               <td>{monthShort(d.ym)}</td>
-              <td class="num">{fmt(d.income)}</td>
-              <td class="num">{fmt(d.expenses)}</td>
-              <td class="num">{fmt(d.cuotas + d.loans)}</td>
-              <td class="num" class:neg={d.balance < 0}>{fmt(d.balance)}</td>
+              <td class="num">{fmt(d.income)}{@render dl(r.inc)}</td>
+              <td class="num">{fmt(d.expenses)}{@render dl(r.exp)}</td>
+              <td class="num">{fmt(d.cuotas + d.loans)}{@render dl(r.cuo)}</td>
+              <td class="num" class:neg={d.balance < 0}>{fmt(d.balance)}{@render dl(r.bal)}</td>
             </tr>
           {/each}
         </tbody>
@@ -208,4 +239,7 @@
   tr.now td:first-child { font-weight: 800; }
   tr.sel td { background: var(--cobalt-soft); }
   .note { margin-top: 10px; }
+  .dl { display: flex; justify-content: flex-end; align-items: center; gap: 2px; font-family: var(--font-body, inherit); font-size: 11.5px; font-weight: 700; line-height: 1.2; margin-top: 1px; }
+  .dl.good { color: var(--income); }
+  .dl.bad { color: var(--negative); }
 </style>
