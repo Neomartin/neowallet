@@ -305,12 +305,13 @@
   .pair b { font-family: var(--font-display); font-size: clamp(16px, 4.2vw, 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pair small { opacity: 0.8; font-weight: 500; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .inv b { color: #ffd84d; }
-  .inv .line { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+  .inv { gap: 6px; }
+  .inv .line { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 5px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.14); }
   .inv em { font-style: normal; font-weight: 500; opacity: 0.85; font-size: 12px; }
   .inv .line b { font-size: clamp(14px, 3.8vw, 17px); }
-  .rest b { justify-self: start; padding: 4px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); }
-  .rest.pos b { color: #7bf0ae; }
-  .rest.neg b { color: #ff8fa0; }
+  .rest b { justify-self: start; padding: 5px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.14); }
+  .rest.pos b { color: #34e68a; }
+  .rest.neg b { color: #ff5470; }
   .figures dd { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: clamp(15px, 3.4vw, 20px); }
 
   .ratesline { margin-top: 16px; }
