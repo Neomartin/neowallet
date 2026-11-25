@@ -3,7 +3,7 @@
   import RatesBar from './RatesBar.svelte';
   import Spinner from './Spinner.svelte';
   import type { SaveResult } from '../lib/store.svelte';
-  import type { Currency } from '../lib/types';
+  import type { Currency, Kind, PlanType } from '../lib/types';
   import { unitRate } from '../lib/rates';
   import { amortization, fixedInstallment, frenchInstallment } from '../lib/calc';
   import { addMonths, monthName, monthShort, todayISO, ymOf } from '../lib/dates';
@@ -12,7 +12,7 @@
   import { wallet } from '../lib/store.svelte';
   import { toasts } from '../lib/toast.svelte';
 
-  type FormType = 'expense' | 'income' | 'cuotas' | 'prestamo';
+  type FormType = 'expense' | 'income' | 'investment' | 'cuotas' | 'prestamo';
 
   const editMov = router.params.mov ? wallet.state.movements.find((m) => m.id === router.params.mov) : undefined;
   const editPlan = router.params.plan ? wallet.state.plans.find((p) => p.id === router.params.plan) : undefined;
@@ -23,7 +23,7 @@
     ? editPlan.type
     : editMov
       ? editMov.kind
-      : (['expense', 'income', 'cuotas', 'prestamo'] as FormType[]).includes(router.params.type as FormType)
+      : (['expense', 'income', 'investment', 'cuotas', 'prestamo'] as FormType[]).includes(router.params.type as FormType)
         ? (router.params.type as FormType)
         : 'expense';
 
@@ -105,7 +105,8 @@
   }
 
   const isPlan = $derived(type === 'cuotas' || type === 'prestamo');
-  const cats = $derived(type === 'income' ? wallet.state.categories.income : wallet.state.categories.expense);
+  const isMov = $derived(type === 'expense' || type === 'income' || type === 'investment');
+  const cats = $derived(type === 'income' ? wallet.state.categories.income : type === 'investment' ? wallet.state.categories.investment : wallet.state.categories.expense);
   const nInt = $derived(Math.max(0, Math.min(120, Math.round(n ?? 0))));
 
   const cuotasCuota = $derived(mode === 'total' ? fixedInstallment(total ?? 0, nInt) : (cuotaInput ?? 0));
@@ -128,7 +129,7 @@
 
   /** Qué falta para poder guardar. Vacío = está todo. */
   const missing = $derived.by(() => {
-    if (type === 'expense' || type === 'income') {
+    if (isMov) {
       if (!((amount ?? 0) > 0)) return 'Falta el monto';
       if (!/^\d{4}-\d{2}$/.test(billMonth)) return 'Elegí el mes de pago';
     } else {
@@ -181,9 +182,9 @@
     saving = true;
     try {
       const desc = description.trim();
-      if (type === 'expense' || type === 'income') {
+      if (isMov) {
         const data = {
-          kind: type,
+          kind: type as Kind,
           description: desc,
           amount: amount ?? 0,
           currency: foreign ? currency : undefined,
@@ -197,11 +198,11 @@
           note: note.trim() || undefined,
         };
         const r = editMov ? await wallet.updateMovement(editMov.id, data) : await wallet.addMovement(data);
-        report(r, editMov ? 'Cambios guardados' : type === 'income' ? 'Ingreso guardado' : 'Gasto guardado');
+        report(r, editMov ? 'Cambios guardados' : type === 'income' ? 'Ingreso guardado' : type === 'investment' ? 'Inversión guardada' : 'Gasto guardado');
         router.go(editMov && !fromHome ? 'movimientos' : 'inicio');
       } else {
         const data = {
-          type,
+          type: type as PlanType,
           description: desc || (type === 'prestamo' ? 'Préstamo' : 'Compra en cuotas'),
           category,
           principal: type === 'prestamo' ? (principal ?? 0) : cuotasTotal,
@@ -254,6 +255,7 @@
   <div class="seg types" role="group" aria-label="Tipo de movimiento">
     <button type="button" aria-pressed={type === 'expense'} disabled={editing && type !== 'expense'} onclick={() => setType('expense')}>Gasto</button>
     <button type="button" aria-pressed={type === 'income'} disabled={editing && type !== 'income'} onclick={() => setType('income')}>Ingreso</button>
+    <button type="button" aria-pressed={type === 'investment'} disabled={editing && type !== 'investment'} onclick={() => setType('investment')}>Inversión</button>
     <button type="button" aria-pressed={type === 'cuotas'} disabled={editing && type !== 'cuotas'} onclick={() => setType('cuotas')}>En cuotas</button>
     <button type="button" aria-pressed={type === 'prestamo'} disabled={editing && type !== 'prestamo'} onclick={() => setType('prestamo')}>Préstamo</button>
   </div>
@@ -268,7 +270,7 @@
           {/each}
         </div>
       </div>
-      {#if type === 'expense' || type === 'income'}
+      {#if isMov}
         <label class="field">
           <span>Monto{foreign ? ' en dólares' : ''}</span>
           <input class="input big" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" bind:value={amount} required />
@@ -360,7 +362,7 @@
 
       <label class="field">
         <span>Descripción</span>
-        <input class="input" type="text" maxlength="80" placeholder={type === 'cuotas' ? 'Ej: Heladera' : type === 'prestamo' ? 'Ej: Préstamo personal' : type === 'income' ? 'Ej: Sueldo' : 'Ej: Supermercado'} bind:value={description} />
+        <input class="input" type="text" maxlength="80" placeholder={type === 'cuotas' ? 'Ej: Heladera' : type === 'prestamo' ? 'Ej: Préstamo personal' : type === 'income' ? 'Ej: Sueldo' : type === 'investment' ? 'Ej: Plazo fijo' : 'Ej: Supermercado'} bind:value={description} />
       </label>
 
       <div class="two">
@@ -376,9 +378,9 @@
         </label>
       </div>
 
-      {#if type === 'expense' || type === 'income'}
+      {#if isMov}
         <div class="field">
-          <span>{type === 'income' ? 'Se cobra' : 'Se paga'}</span>
+          <span>{type === 'income' ? 'Se cobra' : type === 'investment' ? 'Se invierte' : 'Se paga'}</span>
           <div class="seg" role="group" aria-label="Mes de pago">
             <button type="button" aria-pressed={payChoice === 'same'} onclick={() => (payChoice = 'same')}>Mismo mes</button>
             <button type="button" aria-pressed={payChoice === 'next'} onclick={() => (payChoice = 'next')}>Mes siguiente</button>
@@ -390,7 +392,7 @@
         </div>
         <label class="check">
           <input type="checkbox" bind:checked={recurring} />
-          <span>Se repite todos los meses{type === 'expense' ? ' (alquiler, servicios, suscripciones)' : ' (sueldo)'}</span>
+          <span>Se repite todos los meses{type === 'expense' ? ' (alquiler, servicios, suscripciones)' : type === 'investment' ? ' (aporte mensual)' : ' (sueldo)'}</span>
         </label>
         {#if recurring}
           <label class="field">
@@ -489,9 +491,9 @@
           {/if}
         {/if}
       {:else}
-        <div class="result simple" class:inc={type === 'income'}>
-          <p class="small">{type === 'income' ? 'Ingreso' : 'Gasto'}{recurring ? ' mensual' : ''}</p>
-          <p class="cuota num">{type === 'income' ? '+' : '−'}{fmtCur(amount ?? 0, currency)}</p>
+        <div class="result simple" class:inc={type === 'income'} class:invest={type === 'investment'}>
+          <p class="small">{type === 'income' ? 'Ingreso' : type === 'investment' ? 'Inversión' : 'Gasto'}{recurring ? ' mensual' : ''}</p>
+          <p class="cuota num">{type === 'income' ? '+' : type === 'investment' ? '' : '−'}{fmtCur(amount ?? 0, currency)}</p>
           {#if foreign}
             <p class="small">{perUnit > 0 ? `≈ ${fmt((amount ?? 0) * perUnit)} con el dólar a ${fmtRate(perUnit)}` : 'Falta la cotización para pasar a pesos'}</p>
           {/if}
@@ -507,7 +509,7 @@
 
       {#if missing}<p class="small missing" role="status">{missing}</p>{/if}
       <button class="btn submit" type="submit" aria-disabled={!valid} disabled={saving}>
-        {#if saving}<Spinner /> Guardando{:else}{editing ? 'Guardar cambios' : type === 'prestamo' ? 'Guardar préstamo' : isPlan ? 'Guardar cuotas' : type === 'income' ? 'Guardar ingreso' : 'Guardar gasto'}{/if}
+        {#if saving}<Spinner /> Guardando{:else}{editing ? 'Guardar cambios' : type === 'prestamo' ? 'Guardar préstamo' : isPlan ? 'Guardar cuotas' : type === 'income' ? 'Guardar ingreso' : type === 'investment' ? 'Guardar inversión' : 'Guardar gasto'}{/if}
       </button>
       {#if editing}
         <button type="button" class="btn danger" onclick={remove}><Icon name="trash" size={18} /> Borrar</button>
@@ -561,6 +563,8 @@
   .result::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 6px; background: var(--c); }
   .result.simple { --c: var(--negative); }
   .result.simple.inc { --c: var(--income); }
+  .result.simple.invest { --c: var(--s-invest); }
+  .types button { font-size: 13.5px; }
   .result p.small { opacity: 0.75; }
   .cuota { font-family: var(--font-display); font-size: clamp(32px, 7vw, 42px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
   .result dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 10px 0 0; }

@@ -3,7 +3,8 @@ import { addMonths, currentYM } from './dates';
 import type { Categories, CardInfo, WalletState } from './types';
 
 export const DEFAULT_CATEGORIES: Categories = {
-  income: ['Sueldo', 'Freelance', 'Ventas', 'Inversiones', 'Otros ingresos'],
+  income: ['Sueldo', 'Freelance', 'Ventas', 'Rendimientos', 'Otros ingresos'],
+  investment: ['Plazo fijo', 'Dólares', 'Acciones y CEDEARs', 'Fondo común', 'Cripto', 'Otras inversiones'],
   expense: [
     'Supermercado',
     'Alquiler',
@@ -59,6 +60,8 @@ export function sampleState(): WalletState {
       { id: 's11', kind: 'expense', description: 'Supermercado', amount: 102300, category: 'Supermercado', date: d(prev, 6), recurring: false },
       { id: 's13', kind: 'expense', description: 'Spotify y Netflix', amount: 18, currency: 'USD', category: 'Salidas', date: d(addMonths(now, -4), 7), billMonth: addMonths(now, -3), recurring: true },
       { id: 's14', kind: 'expense', description: 'Pasaje de avión', amount: 240, currency: 'USD', category: 'Otros gastos', date: d(now, 9), billMonth: addMonths(now, 1), recurring: false },
+      { id: 's15', kind: 'investment', description: 'Plazo fijo', amount: 150000, category: 'Plazo fijo', date: d(addMonths(now, -3), 5), recurring: true },
+      { id: 's16', kind: 'investment', description: 'Compra de dólares', amount: 100, currency: 'USD', category: 'Dólares', date: d(now, 10), recurring: false },
       { id: 's12', kind: 'expense', description: 'Nafta', amount: 40000, category: 'Transporte', date: d(prev, 18), recurring: false },
     ],
     plans: [

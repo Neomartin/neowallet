@@ -1,7 +1,7 @@
 /** Año-mes en formato "YYYY-MM". */
 export type YM = string;
 
-export type Kind = 'income' | 'expense';
+export type Kind = 'income' | 'expense' | 'investment';
 
 /** Moneda en la que está expresado un monto. UVA solo para préstamos. */
 export type Currency = 'ARS' | 'USD' | 'UVA';
@@ -83,6 +83,7 @@ export interface Plan {
 export interface Categories {
   income: string[];
   expense: string[];
+  investment: string[];
 }
 
 /** Una tarjeta propia. Se guarda solo en este dispositivo; los gastos la referencian por nombre. */
@@ -114,6 +115,8 @@ export interface MonthSummary {
   cuotas: number;
   loans: number;
   expenses: number;
+  /** Plata que se destina a inversiones ese mes (no cuenta como gasto). */
+  invest: number;
   balance: number;
 }
 

@@ -2,7 +2,7 @@
   import PlanCard from './PlanCard.svelte';
   import RatesBar from './RatesBar.svelte';
   import { toARS } from '../lib/rates';
-  import { installmentsInMonth, planLastMonth, planProgress } from '../lib/calc';
+  import { installmentNumber, installmentsInMonth, planLastMonth, planProgress } from '../lib/calc';
   import Icon from './Icon.svelte';
   import { addMonths, currentYM, diffMonths, monthName } from '../lib/dates';
   import { fmt } from '../lib/format';
@@ -15,6 +15,8 @@
   let mode = $state<'todas' | 'mes'>('todas');
   let month = $state(now);
   let view = $state<'active' | 'done' | 'all'>('active');
+  /** Si hay un mes elegido, la lista muestra solo lo que se paga en ese mes. */
+  let only = $state('');
   let kind = $state<'all' | 'cuotas' | 'prestamo'>('all');
 
   const withProg = $derived(wallet.state.plans.map((p) => ({ p, prog: planProgress(p, now) })));
@@ -22,7 +24,7 @@
     withProg
       .filter(({ p, prog }) =>
         (kind === 'all' || p.type === kind) &&
-        (view === 'all' || (view === 'active' ? !prog.finished : prog.finished)),
+        (only ? installmentNumber(p, only) > 0 : view === 'all' || (view === 'active' ? !prog.finished : prog.finished)),
       )
       .sort((a, b) => diffMonths(b.prog.lastMonth, a.prog.lastMonth))
       .map(({ p }) => p),
@@ -85,9 +87,19 @@
   <button aria-pressed={mode === 'mes'} onclick={() => (mode = 'mes')}>Por mes</button>
 </div>
 
+{#if mode === 'todas'}
+  <div class="monthfilter" role="group" aria-label="Filtrar por mes">
+    <span class="mf-label">Activas en</span>
+    <button class="chipm" aria-pressed={only === ''} onclick={() => (only = '')}>Cualquier mes</button>
+    <button class="chipm" aria-pressed={only === now} onclick={() => (only = only === now ? '' : now)}>Este mes</button>
+    <button class="chipm" aria-pressed={only === addMonths(now, 1)} onclick={() => (only = only === addMonths(now, 1) ? '' : addMonths(now, 1))}>Mes siguiente</button>
+    <input class="input mf-input" type="month" bind:value={only} aria-label="Elegir otro mes" />
+  </div>
+{/if}
+
 <div class="filters">
   {#if mode === 'todas'}
-  <div class="seg" role="group" aria-label="Estado">
+  <div class="seg" role="group" aria-label="Estado" class:muted-seg={!!only}>
     <button aria-pressed={view === 'active'} onclick={() => (view = 'active')}>Activas</button>
     <button aria-pressed={view === 'done'} onclick={() => (view = 'done')}>Terminadas</button>
     <button aria-pressed={view === 'all'} onclick={() => (view = 'all')}>Todas</button>
@@ -127,14 +139,15 @@
     <div class="empty"><p>No hay cuotas ni préstamos para pagar en {monthName(month)}.</p></div>
   {/if}
 {:else if list.length}
+  {#if only}<p class="small muted onlynote">Las que se pagan en <b class="cap">{monthName(only)}</b>: {list.length}.</p>{/if}
   <div class="list">
     {#each list as p (p.id)}
-      <PlanCard plan={p} onedit={() => router.go('nuevo', { plan: p.id })} ondelete={() => remove(p)} />
+      <PlanCard plan={p} at={only || undefined} onedit={() => router.go('nuevo', { plan: p.id })} ondelete={() => remove(p)} />
     {/each}
   </div>
 {:else}
   <div class="empty">
-    <p>{view === 'done' ? 'Todavía no terminaste de pagar ningún plan.' : 'No hay cuotas ni préstamos para mostrar.'}</p>
+    <p>{only ? `No hay cuotas ni préstamos que se paguen en ${monthName(only)}.` : view === 'done' ? 'Todavía no terminaste de pagar ningún plan.' : 'No hay cuotas ni préstamos para mostrar.'}</p>
     <div class="btns">
       <button class="btn small" onclick={() => router.go('nuevo', { type: 'cuotas' })}>Cargar compra en cuotas</button>
       <button class="btn ghost small" onclick={() => router.go('nuevo', { type: 'prestamo' })}>Cargar préstamo</button>
@@ -152,6 +165,14 @@
     .totals { grid-template-columns: 1fr 1fr; }
     .totals div:last-child { grid-column: span 2; }
   }
+  .monthfilter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .mf-label { font-weight: 600; color: var(--muted); font-size: 14px; }
+  .chipm { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; }
+  .chipm[aria-pressed='true'] { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
+  .mf-input { width: auto; min-height: 38px; padding: 0 10px; flex: 1 1 150px; }
+  .muted-seg { opacity: 0.45; }
+  .onlynote { margin: 0 0 10px; }
+  .onlynote .cap { text-transform: capitalize; }
   .mode { margin-bottom: 12px; }
   .monthnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
   .nav { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--field); display: grid; place-items: center; color: var(--ink); }

@@ -77,6 +77,7 @@
       </div>
       <dl class="break">
         <div><dt>Ingresos</dt><dd class="num inc">{fmt(sel.income)}</dd></div>
+        {#if sel.invest > 0}<div><dt><span class="dot" style:background="var(--s-invest)"></span>Inversión</dt><dd class="num">{fmt(sel.invest)}</dd></div>{/if}
         {#each SERIES as s (s.key)}
           <div><dt><span class="dot" style:background={s.color}></span>{s.label}</dt><dd class="num">{fmt(sel[s.key])}</dd></div>
         {/each}
@@ -103,11 +104,12 @@
   <ul class="akey small">
     <li><span class="sw inc"></span>Ingresos</li>
     <li><span class="sw exp"></span>Gastos</li>
+    <li><span class="sw inv"></span>Inversión</li>
   </ul>
   <AreaChart {data} height={260} bind:selected current={now} />
   {#if sel}
     <p class="small readout">
-      <b class="cap">{monthName(sel.ym)}</b>: ingresos <b class="num">{fmt(sel.income)}</b>, gastos <b class="num">{fmt(sel.expenses)}</b>,
+      <b class="cap">{monthName(sel.ym)}</b>: ingresos <b class="num">{fmt(sel.income)}</b>, gastos <b class="num">{fmt(sel.expenses)}</b>{#if sel.invest > 0}, inversión <b class="num">{fmt(sel.invest)}</b>{/if},
       <span class:neg={sel.balance < 0} class:pos={sel.balance >= 0}>{sel.balance >= 0 ? 'te sobran' : 'te faltan'} <b class="num">{fmt(Math.abs(sel.balance))}</b></span>.
     </p>
   {:else}
@@ -165,6 +167,7 @@
   .sw { width: 14px; height: 4px; border-radius: 2px; }
   .sw.inc { background: var(--s-income); }
   .sw.exp { background: var(--s-cuotas); }
+  .sw.inv { background: var(--s-invest); }
   .areacard .readout { margin-top: 10px; }
   .areacard .cap { text-transform: capitalize; }
   .areacard .pos { color: var(--income); font-weight: 600; }

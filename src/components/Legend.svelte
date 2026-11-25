@@ -18,6 +18,7 @@
     {/if}
   {/each}
   <span class="lg plain"><span class="dot line"></span>Ingresos</span>
+  <span class="lg plain"><span class="dot line inv"></span>Inversión</span>
   {#if interactive && only.length}
     <button type="button" class="reset" onclick={() => (only = [])}>Ver todos</button>
   {/if}
@@ -33,5 +34,6 @@
   .lg[aria-pressed='true'] { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
   .dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
   .dot.line { height: 4px; width: 14px; border-radius: 2px; background: var(--s-income); }
+  .dot.line.inv { background: var(--s-invest); }
   .reset { min-height: 38px; padding: 0 8px; border: 0; background: none; color: var(--cobalt); font-weight: 700; font-size: 14px; }
 </style>

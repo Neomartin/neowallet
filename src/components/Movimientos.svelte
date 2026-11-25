@@ -12,7 +12,7 @@
   import type { Movement } from '../lib/types';
 
   let ym = $state(currentYM());
-  let filter = $state<'all' | 'expense' | 'income' | 'card'>('all');
+  let filter = $state<'all' | 'expense' | 'income' | 'investment' | 'card'>('all');
   let cats = $state<string[]>([]);
   /** En la vista Tarjetas: '' = todas, o el nombre de una tarjeta. */
   let pay = $state('');
@@ -32,7 +32,7 @@
       .sort((a, b) => (a.kind === b.kind ? movementARS(b, wallet.state.rates) - movementARS(a, wallet.state.rates) : a.kind === 'income' ? -1 : 1)),
   );
   const cuotas = $derived(
-    filter === 'income'
+    filter === 'income' || filter === 'investment'
       ? []
       : installmentsInMonth(wallet.state.plans, ym, wallet.state.rates).filter((e) => matches(e.plan.description, e.plan.category, e.plan.card)),
   );
@@ -70,7 +70,9 @@
         ? wallet.state.categories.expense
         : filter === 'income'
           ? wallet.state.categories.income
-          : [...wallet.state.categories.expense, ...wallet.state.categories.income],
+          : filter === 'investment'
+            ? wallet.state.categories.investment
+            : [...wallet.state.categories.expense, ...wallet.state.categories.income, ...wallet.state.categories.investment],
     )],
   );
   // Al cambiar de tipo se descartan las categorías que ya no aplican.
@@ -82,7 +84,7 @@
   const PALETTE = ['#2340d8', '#f0476e', '#ff9640', '#14a58b', '#8b5cf6', '#38bdf8', '#e5b400'];
   /** Gastos del mes por categoría (sin aplicar el filtro de categorías, para poder elegirlas desde el gráfico). */
   const spendByCat = $derived.by(() => {
-    if (filter === 'income') return [];
+    if (filter === 'income' || filter === 'investment') return [];
     const t = new Map<string, number>();
     const add = (cat: string, v: number) => t.set(cat, (t.get(cat) ?? 0) + v);
     for (const m of inMonth) {
@@ -126,6 +128,11 @@
   <div><dt>{pay ? pay : 'En tarjetas'}</dt><dd class="num">{fmt(cardsSum)}</dd></div>
   <div><dt>De eso, en cuotas</dt><dd class="num">{fmt(cuotasSum)}</dd></div>
 </dl>
+{:else if filter === 'investment'}
+<dl class="totals two">
+  <div><dt>Invertido este mes</dt><dd class="num invc">{fmt(sum.invest)}</dd></div>
+  <div><dt>Del ingreso</dt><dd class="num">{sum.income > 0 ? Math.round((sum.invest / sum.income) * 100) + '%' : '—'}</dd></div>
+</dl>
 {:else}
 <dl class="totals">
   <div><dt>Ingresos</dt><dd class="num inc">{fmt(sum.income)}</dd></div>
@@ -141,6 +148,7 @@
     <button aria-pressed={filter === 'all'} onclick={() => (filter = 'all')}>Todos</button>
     <button aria-pressed={filter === 'expense'} onclick={() => (filter = 'expense')}>Gastos</button>
     <button aria-pressed={filter === 'income'} onclick={() => (filter = 'income')}>Ingresos</button>
+    <button aria-pressed={filter === 'investment'} onclick={() => (filter = 'investment')}>Inversión</button>
     <button aria-pressed={filter === 'card'} onclick={() => (filter = 'card')}>Tarjetas</button>
   </div>
   <input class="input" type="search" placeholder="Buscar" bind:value={query} aria-label="Buscar" />
@@ -187,7 +195,7 @@
         <li>
           <button class="row" onclick={() => router.go('nuevo', { mov: m.id })}>
             <span class="r-main"><b>{m.description || m.category}</b><span class="small muted">{m.category}{m.card ? ' · ' + m.card : ''} · todos los meses</span></span>
-            <Amount amount={m.amount} currency={m.currency} fx={m.fx} sign={m.kind === 'income' ? '+' : '−'} income={m.kind === 'income'} />
+            <Amount amount={m.amount} currency={m.currency} fx={m.fx} sign={m.kind === 'income' ? '+' : m.kind === 'investment' ? '' : '−'} income={m.kind === 'income'} />
           </button>
           <button class="icon-btn" aria-label="Borrar" onclick={() => remove(m)}><Icon name="trash" size={18} /></button>
         </li>
@@ -224,7 +232,7 @@
         <li>
           <button class="row" onclick={() => router.go('nuevo', { mov: m.id })}>
             <span class="r-main"><b>{m.description || m.category}</b><span class="small muted">{m.category}{m.card ? ' · ' + m.card : ''}</span></span>
-            <Amount amount={m.amount} currency={m.currency} fx={m.fx} sign={m.kind === 'income' ? '+' : '−'} income={m.kind === 'income'} />
+            <Amount amount={m.amount} currency={m.currency} fx={m.fx} sign={m.kind === 'income' ? '+' : m.kind === 'investment' ? '' : '−'} income={m.kind === 'income'} />
           </button>
           <button class="icon-btn" aria-label="Borrar" onclick={() => remove(m)}><Icon name="trash" size={18} /></button>
         </li>
@@ -234,6 +242,7 @@
 {/each}
 
 <style>
+  .filters .seg button { font-size: 13px; padding: 0 2px; }
   .donutcard { margin-bottom: 18px; }
   .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 0 16px; }
   .month-nav { display: flex; align-items: center; gap: 4px; background: var(--field); border-radius: 999px; padding: 2px; }
@@ -247,6 +256,7 @@
   .ratesline { margin-bottom: 16px; }
   .filters { display: grid; gap: 10px; margin-bottom: 18px; }
   @media (min-width: 720px) { .filters { grid-template-columns: auto minmax(0, 1fr); align-items: center; } }
+  .invc { color: var(--s-invest); }
   .totals.two { grid-template-columns: 1fr 1fr; }
   .ctot { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
   .cat { display: inline-flex; align-items: center; gap: 6px; }

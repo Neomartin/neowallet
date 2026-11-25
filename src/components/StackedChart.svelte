@@ -38,7 +38,7 @@
   const incomeOn = $derived(showIncome);
   const stackTotal = (d: MonthSummary) => visible.reduce((t, s) => t + d[s.key], 0);
   const max = $derived(
-    niceMax(Math.max(1, ...data.map((d) => Math.max(stackTotal(d), incomeOn ? d.income : 0))) * 1.05),
+    niceMax(Math.max(1, ...data.map((d) => Math.max(stackTotal(d), incomeOn ? d.income : 0, incomeOn ? d.invest : 0))) * 1.05),
   );
   const ticks = $derived([0, 0.25, 0.5, 0.75, 1].map((t) => t * max));
   const slot = $derived(data.length ? innerW / data.length : 0);
@@ -63,6 +63,10 @@
 
   const incomePath = $derived(
     bars.map((b, i) => `${i ? 'L' : 'M'}${b.cx.toFixed(1)},${y(b.d.income).toFixed(1)}`).join(''),
+  );
+
+  const investPath = $derived(
+    bars.map((b, i) => `${i ? 'L' : 'M'}${b.cx.toFixed(1)},${y(b.d.invest).toFixed(1)}`).join(''),
   );
 
   function pick(ym: YM) {
@@ -123,6 +127,13 @@
         </g>
       {/each}
 
+      {#if incomeOn && data.some((d) => d.invest > 0)}
+        <path d={investPath} class="invest" />
+        {#each bars as b}
+          <circle cx={b.cx} cy={y(b.d.invest)} r={compact ? 2.5 : 3.5} class="invest-dot" />
+        {/each}
+      {/if}
+
       {#if incomeOn && data.some((d) => d.income > 0)}
         <path d={incomePath} class="income" />
         {#each bars as b}
@@ -146,5 +157,7 @@
   .bar { transition: opacity 0.15s; }
   .bar.dim { opacity: 0.45; }
   .income { fill: none; stroke: var(--s-income); stroke-width: 2.5; stroke-linejoin: round; pointer-events: none; }
+  .invest { fill: none; stroke: var(--s-invest); stroke-width: 2.5; stroke-dasharray: 6 4; stroke-linejoin: round; pointer-events: none; }
+  .invest-dot { fill: var(--surface); stroke: var(--s-invest); stroke-width: 2; pointer-events: none; }
   .income-dot { fill: var(--surface); stroke: var(--s-income); stroke-width: 2; pointer-events: none; }
 </style>

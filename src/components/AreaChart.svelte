@@ -21,17 +21,18 @@
     const n = v / p;
     return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
   }
-  const max = $derived(niceMax(Math.max(1, ...data.map((d) => Math.max(d.income, d.expenses))) * 1.05));
+  const max = $derived(niceMax(Math.max(1, ...data.map((d) => Math.max(d.income, d.expenses, d.invest))) * 1.05));
   const ticks = $derived([0, 0.25, 0.5, 0.75, 1].map((t) => t * max));
   const step = $derived(data.length > 1 ? innerW / (data.length - 1) : 0);
   const x = (i: number) => pad.left + (data.length > 1 ? step * i : innerW / 2);
   const y = (v: number) => pad.top + innerH - (v / max) * innerH;
   const labelEvery = $derived(step < 34 ? (step < 20 ? 3 : 2) : 1);
 
-  const line = (key: 'income' | 'expenses') => data.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(d[key]).toFixed(1)}`).join('');
-  const area = (key: 'income' | 'expenses') =>
+  const line = (key: 'income' | 'expenses' | 'invest') => data.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(d[key]).toFixed(1)}`).join('');
+  const area = (key: 'income' | 'expenses' | 'invest') =>
     data.length ? `${line(key)}L${x(data.length - 1).toFixed(1)},${y(0).toFixed(1)}L${x(0).toFixed(1)},${y(0).toFixed(1)}Z` : '';
 
+  const hasInvest = $derived(data.some((d) => d.invest > 0));
   const pick = (ym: YM) => (selected = selected === ym ? null : ym);
   const selIdx = $derived(data.findIndex((d) => d.ym === selected));
 </script>
@@ -46,13 +47,16 @@
 
       <path d={area('income')} class="fill inc" />
       <path d={area('expenses')} class="fill exp" />
+      {#if hasInvest}<path d={area('invest')} class="fill inv" />{/if}
       <path d={line('income')} class="ln inc" />
       <path d={line('expenses')} class="ln exp" />
+      {#if hasInvest}<path d={line('invest')} class="ln inv" />{/if}
 
       {#if selIdx >= 0}
         <line x1={x(selIdx)} x2={x(selIdx)} y1={pad.top} y2={pad.top + innerH} class="guide" />
         <circle cx={x(selIdx)} cy={y(data[selIdx].income)} r="5" class="dot inc" />
         <circle cx={x(selIdx)} cy={y(data[selIdx].expenses)} r="5" class="dot exp" />
+        {#if hasInvest}<circle cx={x(selIdx)} cy={y(data[selIdx].invest)} r="5" class="dot inv" />{/if}
       {/if}
 
       {#each data as d, i (d.ym)}
@@ -81,6 +85,9 @@
   .ln { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
   .ln.inc { stroke: var(--s-income); }
   .ln.exp { stroke: var(--s-cuotas); }
+  .ln.inv { stroke: var(--s-invest); }
+  .fill.inv { fill: color-mix(in srgb, var(--s-invest) 18%, transparent); }
+  .dot.inv { fill: var(--s-invest); }
   .guide { stroke: var(--muted); stroke-dasharray: 3 3; }
   .dot { stroke: var(--surface); stroke-width: 2; }
   .dot.inc { fill: var(--s-income); }

@@ -103,6 +103,9 @@
           <div><dt>Gastos fijos</dt><dd class="num">{fmt(sl.s.fixed)}</dd></div>
           <div><dt>Gastos variables</dt><dd class="num">{fmt(sl.s.variable)}</dd></div>
         </dl>
+        {#if sl.s.invest > 0}
+          <p class="invested">Invertido este mes <b class="num">{fmt(sl.s.invest)}</b></p>
+        {/if}
         <div class="rest" class:pos={sl.s.balance >= 0} class:neg={sl.s.balance < 0}>
           <span>Resto del sueldo</span>
           <b class="num">{sl.s.balance > 0 ? '+' : ''}{fmt(sl.s.balance)}</b>
@@ -135,6 +138,7 @@
         <span class="rd-list">
           <span class="rd">Gastos totales <b class="num">{fmt(sel.expenses)}</b></span>
           <span class="rd"><i class="ln"></i>Ingresos <b class="num">{fmt(sel.income)}</b></span>
+          {#if sel.invest > 0}<span class="rd"><i class="ln inv"></i>Inversión <b class="num">{fmt(sel.invest)}</b></span>{/if}
         </span>
       {:else}
         Tocá un mes para ver el detalle.
@@ -186,7 +190,7 @@
           <li>
             <div class="row">
               <span class="r-main"><b>{m.description || m.category}</b><span class="small muted">{m.category}{m.card ? ' · ' + m.card : ''} · {dayLabel(m.date)}</span></span>
-              <Amount amount={m.amount} currency={m.currency} fx={m.fx} sign={m.kind === 'income' ? '+' : '−'} income={m.kind === 'income'} />
+              <Amount amount={m.amount} currency={m.currency} fx={m.fx} sign={m.kind === 'income' ? '+' : m.kind === 'investment' ? '' : '−'} income={m.kind === 'income'} />
               <button class="edit" aria-label={'Editar ' + (m.description || m.category)} title="Editar" onclick={() => router.go('nuevo', { mov: m.id, from: 'inicio' })}>
                 <Icon name="edit" size={16} />
               </button>
@@ -233,6 +237,7 @@
   .figures dt { font-size: 12px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .figures dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .figures div { min-width: 0; }
+  .invested { margin: 0; display: flex; justify-content: space-between; opacity: 0.9; font-size: 14px; padding: 0 4px; }
   .rest { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.12); font-weight: 600; }
   .rest b { padding: 6px 14px; border-radius: 999px; background: #fff; font-family: var(--font-display); font-size: clamp(16px, 4vw, 20px); white-space: nowrap; }
   .rest.pos b { color: #0a7a45; }
@@ -252,6 +257,7 @@
   .rd { display: inline-flex; align-items: center; gap: 6px; }
   .rd i { width: 10px; height: 10px; border-radius: 3px; }
   .rd i.ln { height: 4px; width: 12px; background: var(--s-income); }
+  .rd i.ln.inv { background: var(--s-invest); }
   .rd b { color: var(--ink); }
   .cap { text-transform: capitalize; }
   .sumline { margin: -4px 0 8px; }

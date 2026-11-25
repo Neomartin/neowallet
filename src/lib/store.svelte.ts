@@ -61,6 +61,7 @@ export function normalize(input: unknown): WalletState | null {
     categories: {
       income: Array.isArray(o.categories?.income) ? o.categories!.income.map(String) : base.categories.income,
       expense: Array.isArray(o.categories?.expense) ? o.categories!.expense.map(String) : base.categories.expense,
+      investment: Array.isArray((o.categories as any)?.investment) ? (o.categories as any).investment.map(String) : base.categories.investment,
     },
     cards: Array.isArray(o.cards)
       ? o.cards
@@ -69,7 +70,7 @@ export function normalize(input: unknown): WalletState | null {
       : structuredClone(DEFAULT_CARDS),
     movements: o.movements.map((m: any): Movement => ({
       id: str(m.id) || uid(),
-      kind: m.kind === 'income' ? 'income' : 'expense',
+      kind: m.kind === 'income' ? 'income' : m.kind === 'investment' ? 'investment' : 'expense',
       description: str(m.description),
       amount: num(m.amount),
       currency: m.currency === 'USD' ? 'USD' : undefined,
@@ -507,7 +508,7 @@ class Wallet {
     this.#persist();
   }
 
-  setCategories(kind: 'income' | 'expense', list: string[]) {
+  setCategories(kind: 'income' | 'expense' | 'investment', list: string[]) {
     this.state.categories[kind] = list;
     this.#persist();
   }

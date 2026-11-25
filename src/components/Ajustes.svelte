@@ -10,7 +10,7 @@
   import { fmt, parseAmount } from '../lib/format';
   import { installmentsInMonth, movementARS, movementInMonth } from '../lib/calc';
 
-  let catKind = $state<'expense' | 'income'>('expense');
+  let catKind = $state<'expense' | 'income' | 'investment'>('expense');
   let newCat = $state('');
   let importText = $state('');
   let importError = $state('');
@@ -199,6 +199,7 @@
     <div class="seg" role="group" aria-label="Tipo de categoría">
       <button aria-pressed={catKind === 'expense'} onclick={() => (catKind = 'expense')}>Gastos</button>
       <button aria-pressed={catKind === 'income'} onclick={() => (catKind = 'income')}>Ingresos</button>
+      <button aria-pressed={catKind === 'investment'} onclick={() => (catKind = 'investment')}>Inversiones</button>
     </div>
     <ul class="cats">
       {#each cats as c (c)}
