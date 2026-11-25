@@ -33,9 +33,13 @@
 <div class="mini" bind:this={root}>
   <button class="pill {key.toLowerCase()}" class:warn={!r} aria-expanded={open} aria-label="Cotizaciones" onclick={() => (open = !open)}>
     <span class="badge" aria-hidden="true">{key === 'USD' ? '$' : 'UVA'}</span>
-    <b class="num">{r ? '$ ' + Math.round(r.value).toLocaleString('es-AR') : '—'}</b>
-    {#if t}<span class="tr" class:upc={t.up} class:downc={!t.up}><Icon name={t.up ? 'up' : 'down'} size={11} /></span>{/if}
-    <span class="when">{loading ? 'actualizando…' : rateWhen(r)}</span>
+    <span class="stack">
+      <span class="top">
+        <b class="num">{r ? '$ ' + Math.round(r.value).toLocaleString('es-AR') : '—'}</b>
+        {#if t}<span class="tr" class:upc={t.up} class:downc={!t.up}><Icon name={t.up ? 'up' : 'down'} size={11} /></span>{/if}
+      </span>
+      <span class="when">{loading ? 'actualizando…' : rateWhen(r)}</span>
+    </span>
   </button>
 
   {#if open}
@@ -55,21 +59,23 @@
   .mini { position: relative; }
   .pill {
     --tone: light-dark(#1f8a4c, #4ade80);
-    display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px 0 5px; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px 0 6px; border-radius: 14px;
     border: 1px solid color-mix(in srgb, var(--tone) 40%, var(--line)); background: color-mix(in srgb, var(--tone) 12%, var(--surface));
     color: var(--ink); font-size: 12px; white-space: nowrap;
   }
   .pill.uva { --tone: light-dark(#6d4bd1, #b69cff); }
   .pill.warn { border-style: dashed; }
   .badge {
-    min-width: 20px; height: 20px; padding: 0 4px; border-radius: 999px; display: grid; place-items: center;
+    min-width: 24px; height: 24px; padding: 0 4px; border-radius: 999px; display: grid; place-items: center;
     background: var(--tone); color: light-dark(#fff, #0b1020); font-size: 11px; font-weight: 800; box-sizing: border-box;
   }
   .pill b { font-family: var(--font-display); font-size: 13px; }
   .tr { display: inline-flex; }
   .upc { color: light-dark(#d62839, #ff6b78); }
   .downc { color: light-dark(#1f8a4c, #4ade80); }
-  .when { color: var(--muted); font-size: 11px; }
+  .stack { display: grid; justify-items: start; line-height: 1.1; gap: 1px; }
+  .top { display: inline-flex; align-items: center; gap: 3px; }
+  .when { color: var(--muted); font-size: 10px; }
   .pop {
     position: fixed; left: 50%; transform: translateX(-50%); top: 54px; z-index: 40; width: min(92vw, 380px); display: grid; gap: 10px;
     padding: 14px; border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--line);
@@ -77,5 +83,4 @@
   }
   .pop.up { position: absolute; transform: none; top: auto; bottom: calc(100% + 8px); left: 0; }
   .hint { margin: -4px 0 0; }
-  @media (max-width: 380px) { .when { display: none; } }
 </style>
