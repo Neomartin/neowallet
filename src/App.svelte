@@ -5,6 +5,7 @@
   import Spinner from './components/Spinner.svelte';
   import RateMini from './components/RateMini.svelte';
   import PayDialog from './components/PayDialog.svelte';
+  import ConfirmDialog from './components/ConfirmDialog.svelte';
   import Inicio from './components/Inicio.svelte';
   import Movimientos from './components/Movimientos.svelte';
   import Formulario from './components/Formulario.svelte';
@@ -16,6 +17,7 @@
   import { theme } from './lib/theme.svelte';
   import { wallet } from './lib/store.svelte';
   import { pay } from './lib/pay.svelte';
+  import { confirmDialog } from './lib/confirm.svelte';
 
   const nav: { route: Route; label: string; icon: string }[] = [
     { route: 'inicio', label: 'Inicio', icon: 'home' },
@@ -40,6 +42,8 @@
 </script>
 
 <BusyBar />
+
+<ConfirmDialog />
 
 {#if pay.paying}
   <PayDialog plan={pay.paying.plan} ym={pay.paying.ym} onconfirm={(a, c) => pay.confirm(a, c)} onclose={() => pay.close()} />
@@ -101,7 +105,7 @@
     {#if wallet.state.sample && router.route !== 'ajustes'}
       <div class="sample-note small">
         <span>Estás viendo <b>datos de ejemplo</b>. Se borran solos cuando cargás tu primer movimiento.</span>
-        <button class="btn ghost small" onclick={() => wallet.startEmpty()}>Empezar vacío</button>
+        <button class="btn ghost small" onclick={async () => { if (await confirmDialog.ask({ title: '¿Empezar vacío?', message: 'Se descartan los datos de ejemplo y arrancás sin movimientos ni cuotas.', confirmLabel: 'Empezar vacío', danger: true })) wallet.startEmpty(); }}>Empezar vacío</button>
       </div>
     {/if}
 

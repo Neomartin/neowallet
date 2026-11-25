@@ -6,6 +6,7 @@
   import { apiBase, DEFAULT_API, inClaude as runsInClaude, setApiBase } from '../lib/config';
   import { normalize, wallet } from '../lib/store.svelte';
   import { toasts } from '../lib/toast.svelte';
+  import { confirmDialog } from '../lib/confirm.svelte';
   import { currentYM, todayISO } from '../lib/dates';
   import { theme } from '../lib/theme.svelte';
   import { fmt, parseAmount } from '../lib/format';
@@ -15,7 +16,6 @@
   let newCat = $state('');
   let importText = $state('');
   let importError = $state('');
-  let confirmReset = $state(false);
   let resetting = $state(false);
   let importing = $state(false);
   let downloading = $state(false);
@@ -52,7 +52,12 @@
     wallet.setCards([...cards, { name, bank: newBank.trim() || undefined, limit: limit && limit > 0 ? limit : undefined }]);
     newCard = newBank = newLimit = '';
   }
-  const removeCard = (name: string) => wallet.setCards(cards.filter((x) => x.name !== name));
+  async function removeCard(name: string) {
+    const ok = await confirmDialog.ask({
+      title: `¿Quitar la tarjeta ${name}?`, message: 'Los movimientos y cuotas que la usan no se borran.', confirmLabel: 'Quitar', danger: true,
+    });
+    if (ok) wallet.setCards(cards.filter((x) => x.name !== name));
+  }
 
   const cats = $derived(wallet.state.categories[catKind]);
   const json = () => JSON.stringify($state.snapshot(wallet.state), null, 2);
@@ -66,8 +71,11 @@
     newCat = '';
   }
 
-  function removeCat(c: string) {
-    wallet.setCategories(catKind, cats.filter((x) => x !== c));
+  async function removeCat(c: string) {
+    const ok = await confirmDialog.ask({
+      title: `¿Quitar la categoría ${c}?`, message: 'Lo que ya cargaste con esa categoría se mantiene.', confirmLabel: 'Quitar', danger: true,
+    });
+    if (ok) wallet.setCategories(catKind, cats.filter((x) => x !== c));
   }
 
   async function copy() {
@@ -111,6 +119,10 @@
       importError = 'El texto no es una copia válida de NeoWallet.';
       return;
     }
+    const ok = await confirmDialog.ask({
+      title: '¿Restaurar esta copia?', message: 'Reemplaza todo lo que tenés cargado ahora por el contenido de la copia.', confirmLabel: 'Restaurar', danger: true,
+    });
+    if (!ok) return;
     importing = true;
     try {
       const n = `${parsed.movements.length} movimientos y ${parsed.plans.length} planes de cuotas`;
@@ -122,11 +134,17 @@
     }
   }
 
+  async function askReset() {
+    const ok = await confirmDialog.ask({
+      title: '¿Borrar todo?', message: 'Se borran todos los movimientos y cuotas. Las categorías se mantienen. No se puede deshacer.', confirmLabel: 'Sí, borrar todo', danger: true,
+    });
+    if (ok) await resetAll();
+  }
+
   async function resetAll() {
     resetting = true;
     try {
       await wallet.startEmpty();
-      confirmReset = false;
       toasts.show('Datos borrados');
     } finally {
       resetting = false;
@@ -288,19 +306,12 @@
   <section class="card">
     <h2>Empezar de nuevo</h2>
     <p class="muted">Borra todos los movimientos y cuotas. Las categorías se mantienen.</p>
-    {#if confirmReset}
-      <div class="btns">
-        <button class="btn danger" disabled={resetting} onclick={resetAll}>
-          {#if resetting}<Spinner /> Borrando{:else}Sí, borrar todo{/if}
-        </button>
-        <button class="btn ghost" disabled={resetting} onclick={() => (confirmReset = false)}>Cancelar</button>
-      </div>
-    {:else}
-      <div class="btns">
-        <button class="btn danger" onclick={() => (confirmReset = true)}>Borrar todo</button>
-        <button class="btn ghost" onclick={() => { wallet.loadSample(); toasts.show('Datos de ejemplo cargados'); }}>Ver datos de ejemplo</button>
-      </div>
-    {/if}
+    <div class="btns">
+      <button class="btn danger" disabled={resetting} onclick={askReset}>
+        {#if resetting}<Spinner /> Borrando{:else}Borrar todo{/if}
+      </button>
+      <button class="btn ghost" onclick={() => { wallet.loadSample(); toasts.show('Datos de ejemplo cargados'); }}>Ver datos de ejemplo</button>
+    </div>
   </section>
 </div>
 

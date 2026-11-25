@@ -7,6 +7,7 @@
   import { fmt } from '../lib/format';
   import { router } from '../lib/router.svelte';
   import { wallet } from '../lib/store.svelte';
+  import { confirmDialog } from '../lib/confirm.svelte';
   import { toasts } from '../lib/toast.svelte';
   import type { Movement } from '../lib/types';
 
@@ -107,7 +108,11 @@
     wallet.state.movements.some((m) => m.currency) || wallet.state.plans.some((p) => p.currency),
   );
 
-  function remove(m: Movement) {
+  async function remove(m: Movement) {
+    const ok = await confirmDialog.ask({
+      title: '¿Borrar este movimiento?', message: `«${m.description || m.category}» se va a borrar. Después podés deshacerlo desde el aviso.`, confirmLabel: 'Borrar', danger: true,
+    });
+    if (!ok) return;
     const removed = wallet.removeMovement(m.id);
     if (removed) toasts.show('Movimiento borrado', { label: 'Deshacer', run: () => wallet.restoreMovement(removed) });
   }

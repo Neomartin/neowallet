@@ -8,6 +8,7 @@
   import { fmt } from '../lib/format';
   import { router } from '../lib/router.svelte';
   import { wallet } from '../lib/store.svelte';
+  import { confirmDialog } from '../lib/confirm.svelte';
   import { toasts } from '../lib/toast.svelte';
   import type { Plan } from '../lib/types';
 
@@ -70,7 +71,12 @@
   const isPaid = (p: Plan, ym: string) => pay.isPaid(p, ym);
   const byPaid = (a: boolean, b: boolean) => Number(a) - Number(b);
 
-  function remove(p: Plan) {
+  async function remove(p: Plan) {
+    const ok = await confirmDialog.ask({
+      title: p.type === 'prestamo' ? '¿Borrar este préstamo?' : '¿Borrar estas cuotas?',
+      message: `«${p.description || 'Plan'}» se va a borrar con todas sus cuotas. Después podés deshacerlo desde el aviso.`, confirmLabel: 'Borrar', danger: true,
+    });
+    if (!ok) return;
     const r = wallet.removePlan(p.id);
     if (r) toasts.show('Plan de cuotas borrado', { label: 'Deshacer', run: () => wallet.restorePlan(r) });
   }

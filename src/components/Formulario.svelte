@@ -10,6 +10,7 @@
   import { fmt, fmtCents, fmtCur, fmtRate } from '../lib/format';
   import { router } from '../lib/router.svelte';
   import { wallet } from '../lib/store.svelte';
+  import { confirmDialog } from '../lib/confirm.svelte';
   import { toasts } from '../lib/toast.svelte';
 
   type FormType = 'expense' | 'income' | 'investment' | 'cuotas' | 'prestamo';
@@ -225,7 +226,12 @@
     }
   }
 
-  function remove() {
+  async function remove() {
+    const what = editMov ? 'este movimiento' : editPlan?.type === 'prestamo' ? 'este préstamo' : 'estas cuotas';
+    const ok = await confirmDialog.ask({
+      title: `¿Borrar ${what}?`, message: 'Después podés deshacerlo desde el aviso.', confirmLabel: 'Borrar', danger: true,
+    });
+    if (!ok) return;
     if (editMov) {
       const r = wallet.removeMovement(editMov.id);
       if (r) toasts.show('Movimiento borrado', { label: 'Deshacer', run: () => wallet.restoreMovement(r) });
