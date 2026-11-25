@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type { Currency } from '../lib/types';
   import Icon from './Icon.svelte';
   import StackedChart from './StackedChart.svelte';
@@ -42,6 +43,15 @@
   const pctTxt = (n: number) => (n < 1 || Math.round(n) === 100 ? n.toFixed(1).replace('.', ',') : String(Math.round(n)));
   let showFigures = $state(false);
   let selected = $state<string | null>(null);
+
+  // Al pasar de mes en la tarjeta principal, las listas de abajo siguen ese mes (igual que al tocar una barra del gráfico).
+  $effect(() => {
+    const i = slide;
+    untrack(() => {
+      selected = i === 0 ? null : (slides[i]?.ym ?? null);
+      expanded = false;
+    });
+  });
 
   /** Qué tipos de gasto se ven abajo. Vacío = todos. No cambia el gráfico. */
   let only = $state<string[]>([]);
@@ -93,7 +103,7 @@
   const colorOf = (k: string) => (k === 'income' ? 'var(--s-income)' : k === 'invest' ? 'var(--s-invest)' : SERIES.find((x) => x.key === k)?.color ?? 'var(--ink)');
   const recent = $derived(
     wallet.state.movements
-      .filter((m) => !m.recurring && movementInMonth(m, now))
+      .filter((m) => !m.recurring && movementInMonth(m, month))
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 5),
   );
@@ -237,7 +247,7 @@
 
   <section class="card recent">
     <div class="head">
-      <h2>Últimos movimientos</h2>
+      <h2>{month === now ? 'Últimos movimientos' : 'Movimientos de'} {#if month !== now}<span class="cap">{monthName(month)}</span>{/if}</h2>
       <button class="btn ghost small" onclick={() => router.go('movimientos')}>Ver todos</button>
     </div>
     {#if recent.length}
@@ -256,7 +266,7 @@
       </ul>
     {:else}
       <div class="empty">
-        <p>Todavía no cargaste gastos ni ingresos este mes.</p>
+        <p>{month === now ? 'Todavía no cargaste gastos ni ingresos este mes.' : 'No hay movimientos cargados en ' + monthName(month) + '.'}</p>
         <button class="btn small" onclick={() => router.go('nuevo')}>Cargar movimiento</button>
       </div>
     {/if}
