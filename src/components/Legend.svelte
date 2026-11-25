@@ -7,7 +7,7 @@
   const toggle = (k: string) => (only = only.includes(k) ? only.filter((x) => x !== k) : [...only, k]);
 </script>
 
-<div class="legend" role={interactive ? 'group' : undefined} aria-label={interactive ? 'Filtrar los gastos de abajo por tipo' : undefined}>
+<div class="legend" role={interactive ? 'group' : undefined} aria-label={interactive ? 'Filtrar la lista de abajo por tipo' : undefined}>
   {#each SERIES as s (s.key)}
     {#if interactive}
       <button type="button" class="lg" aria-pressed={only.includes(s.key)} onclick={() => toggle(s.key)}>
@@ -17,8 +17,15 @@
       <span class="lg plain"><span class="dot" style:background={s.color}></span>{s.label}</span>
     {/if}
   {/each}
-  <span class="lg plain"><span class="dot line"></span>Ingresos</span>
-  <span class="lg plain"><span class="dot line inv"></span>Inversión</span>
+  {#each [{ key: 'income', label: 'Ingresos', cls: '' }, { key: 'invest', label: 'Inversión', cls: 'inv' }] as s (s.key)}
+    {#if interactive}
+      <button type="button" class="lg" aria-pressed={only.includes(s.key)} onclick={() => toggle(s.key)}>
+        <span class="dot line {s.cls}"></span>{s.label}
+      </button>
+    {:else}
+      <span class="lg plain"><span class="dot line {s.cls}"></span>{s.label}</span>
+    {/if}
+  {/each}
   {#if interactive && only.length}
     <button type="button" class="reset" onclick={() => (only = [])}>Ver todos</button>
   {/if}

@@ -47,32 +47,49 @@
   const LIMIT = 5;
   const month = $derived(selected ?? now);
 
-  type Item = { id: string; kind: string; title: string; sub: string; ars: number; amount: number; currency?: Currency; fx?: number; mov?: string; plan?: string };
+  type Item = { id: string; kind: string; grp: 'expense' | 'income' | 'invest'; title: string; sub: string; ars: number; amount: number; currency?: Currency; fx?: number; mov?: string; plan?: string };
   const items = $derived.by<Item[]>(() => {
     const out: Item[] = [];
     for (const m of wallet.state.movements) {
-      if (m.kind !== 'expense' || !movementInMonth(m, month)) continue;
+      if (!movementInMonth(m, month)) continue;
+      if (m.kind !== 'expense') {
+        out.push({
+          id: m.id, kind: m.kind === 'income' ? 'income' : 'invest', grp: m.kind === 'income' ? 'income' : 'invest',
+          title: m.description || m.category,
+          sub: m.category + (m.recurring ? ' · todos los meses' : ' · ' + dayLabel(m.date)),
+          ars: movementARS(m, wallet.state.rates), amount: m.amount, currency: m.currency, fx: m.fx, mov: m.id,
+        });
+        continue;
+      }
       out.push({
-        id: m.id, kind: m.recurring ? 'fixed' : 'variable', title: m.description || m.category,
+        id: m.id, kind: m.recurring ? 'fixed' : 'variable', grp: 'expense', title: m.description || m.category,
         sub: m.category + (m.card ? ' · ' + m.card : '') + (m.recurring ? ' · todos los meses' : ' · ' + dayLabel(m.date)),
         ars: movementARS(m, wallet.state.rates), amount: m.amount, currency: m.currency, fx: m.fx, mov: m.id,
       });
     }
     for (const e of installmentsInMonth(wallet.state.plans, month, wallet.state.rates)) {
       out.push({
-        id: e.plan.id, kind: e.plan.type === 'prestamo' ? 'loans' : 'cuotas', title: e.plan.description || 'Cuota',
+        id: e.plan.id, kind: e.plan.type === 'prestamo' ? 'loans' : 'cuotas', grp: 'expense', title: e.plan.description || 'Cuota',
         sub: (e.plan.type === 'prestamo' ? 'Préstamo' : e.plan.category) + (e.plan.card ? ' · ' + e.plan.card : '') + ` · cuota ${e.number} de ${e.plan.installments}`,
         ars: e.amount, amount: e.original, currency: e.plan.currency, fx: e.plan.fx, plan: e.plan.id,
       });
     }
     return out.sort((a, b) => b.ars - a.ars);
   });
-  const filtered = $derived(only.length ? items.filter((i) => only.includes(i.kind)) : items);
+  /** Sin selección se ven los gastos; al tocar Ingresos o Inversión se listan esos movimientos. */
+  const filtered = $derived(only.length ? items.filter((i) => only.includes(i.kind)) : items.filter((i) => i.grp === 'expense'));
+  const GRP = { expense: 'Gastos', income: 'Ingresos', invest: 'Inversión' } as const;
+  const groups = $derived(
+    (['expense', 'income', 'invest'] as const)
+      .map((g) => ({ g, label: GRP[g], total: filtered.filter((i) => i.grp === g).reduce((t, i) => t + i.ars, 0), n: filtered.filter((i) => i.grp === g).length }))
+      .filter((x) => x.n > 0),
+  );
+  const heading = $derived(groups.length === 1 && groups[0].g !== 'expense' ? (groups[0].g === 'income' ? 'Ingresos' : 'Inversiones') : groups.length > 1 && groups.some((x) => x.g !== 'expense') ? 'Movimientos' : 'Gastos');
   let expanded = $state(false);
   const shown = $derived(expanded ? filtered : filtered.slice(0, LIMIT));
   const hiddenCount = $derived(Math.max(0, filtered.length - LIMIT));
   const filteredTotal = $derived(filtered.reduce((t, i) => t + i.ars, 0));
-  const colorOf = (k: string) => SERIES.find((x) => x.key === k)?.color ?? 'var(--ink)';
+  const colorOf = (k: string) => (k === 'income' ? 'var(--s-income)' : k === 'invest' ? 'var(--s-invest)' : SERIES.find((x) => x.key === k)?.color ?? 'var(--ink)');
   const recent = $derived(
     wallet.state.movements
       .filter((m) => !m.recurring && movementInMonth(m, now))
@@ -179,20 +196,24 @@
 
   <section class="card">
     <div class="head">
-      <h2>Gastos de <span class="cap">{monthName(month)}</span></h2>
+      <h2>{heading} de <span class="cap">{monthName(month)}</span></h2>
       <button class="goto" aria-label="Ir a Movimientos" title="Ir a Movimientos" onclick={() => router.go('movimientos')}><Icon name="arrowR" size={20} /></button>
     </div>
     {#if shown.length}
       <p class="small muted sumline">
-        {only.length ? 'Seleccionado' : 'Total'}: <b class="num">{fmt(filteredTotal)}</b>
-        {#if only.length}· {filtered.length} {filtered.length === 1 ? 'gasto' : 'gastos'}{/if}
+        {#if groups.length > 1}
+          {#each groups as x, k}{k ? ' · ' : ''}{x.label} <b class="num">{fmt(x.total)}</b>{/each}
+        {:else}
+          {only.length ? 'Seleccionado' : 'Total'}: <b class="num">{fmt(filteredTotal)}</b>
+          {#if only.length}· {filtered.length} {filtered.length === 1 ? 'movimiento' : 'movimientos'}{/if}
+        {/if}
       </p>
       <ul class="spend">
         {#each shown as i (i.kind + i.id)}
           <li style:--c={colorOf(i.kind)}>
             <button class="srow" onclick={() => router.go(i.plan ? 'cuotas' : 'nuevo', i.mov ? { mov: i.mov, from: 'inicio' } : {})}>
               <span class="r-main"><b>{i.title}</b><span class="small muted">{i.sub}</span></span>
-              <Amount amount={i.amount} currency={i.currency} fx={i.fx} sign="−" />
+              <Amount amount={i.amount} currency={i.currency} fx={i.fx} sign={i.grp === 'income' ? '+' : i.grp === 'invest' ? '' : '−'} income={i.grp === 'income'} />
             </button>
           </li>
         {/each}
@@ -204,7 +225,7 @@
       {/if}
     {:else}
       <div class="empty">
-        <p>{only.length ? 'No hay gastos de ese tipo en este mes.' : 'No hay gastos cargados en este mes.'}</p>
+        <p>{only.length ? 'No hay movimientos de ese tipo en este mes.' : 'No hay gastos cargados en este mes.'}</p>
         <button class="btn small" onclick={() => router.go('nuevo')}>Cargar gasto</button>
       </div>
     {/if}
