@@ -156,7 +156,7 @@
 <style>
   .shell { min-height: 100dvh; position: relative; }
   main {
-    width: 100%; max-width: 1120px; margin: 0 auto; box-sizing: border-box; min-width: 0;
+    width: 90%; max-width: 1120px; margin: 0 auto; box-sizing: border-box; min-width: 0;
     padding: 8px max(4vw, 16px) calc(var(--nav-h) + 32px + env(safe-area-inset-bottom));
   }
   .view { animation: in 0.22s ease-out; }
