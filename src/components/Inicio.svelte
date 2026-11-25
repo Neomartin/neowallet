@@ -117,7 +117,7 @@
         <p class="sub">
           {#if sl.s.income > 0}
             {#if sl.pct > 100}
-              Es el {sl.pct}% de lo que {i === 0 ? 'entró' : 'entra'}: te pasás {sl.pct - 100}%.
+              Es el <b class="over">{sl.pct}%</b> de lo que {i === 0 ? 'entró' : 'entra'}: <b class="over">−{sl.pct - 100}%</b>
             {:else}
               Es el {sl.pct}% de lo que {i === 0 ? 'entró' : 'entra'} este mes.
             {/if}
@@ -297,6 +297,7 @@
   .meter { display: flex; height: 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); overflow: hidden; gap: 2px; }
   .meter span { display: block; height: 100%; }
   .monthrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0; }
+  .over { color: #ff8a9c; background: rgba(120, 10, 40, 0.55); padding: 1px 7px; border-radius: 7px; font-weight: 800; }
   .detailbtn { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: none; border: 0; color: #fff; opacity: 0.6; margin-right: -4px; }
   .detailbtn:hover, .detailbtn:focus-visible { opacity: 1; background: rgba(255, 255, 255, 0.14); }
   .figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
