@@ -11,21 +11,23 @@
   import type { Movement } from '../lib/types';
 
   let ym = $state(currentYM());
-  let filter = $state<'all' | 'expense' | 'income'>('all');
+  let filter = $state<'all' | 'expense' | 'income' | 'card'>('all');
   let cats = $state<string[]>([]);
-  /** '' = todos, 'cash' = sin tarjeta, o el nombre de una tarjeta. */
+  /** En la vista Tarjetas: '' = todas, o el nombre de una tarjeta. */
   let pay = $state('');
   let query = $state('');
 
   const q = $derived(query.trim().toLowerCase());
-  const matchPay = (card?: string) => !pay || (pay === 'cash' ? !card : card === pay);
+  const isCard = $derived(filter === 'card');
+  const kindOk = (m: Movement) => (isCard ? m.kind === 'expense' && !!m.card : filter === 'all' || m.kind === filter);
+  const matchPay = (card?: string) => !isCard || (!!card && (!pay || card === pay));
   const matches = (desc: string, cat: string, card?: string) =>
     matchPay(card) && (!cats.length || cats.includes(cat)) && (!q || desc.toLowerCase().includes(q) || cat.toLowerCase().includes(q));
 
   const inMonth = $derived(wallet.state.movements.filter((m) => movementInMonth(m, ym)));
   const fixed = $derived(
     inMonth
-      .filter((m) => m.recurring && (filter === 'all' || m.kind === filter) && matches(m.description, m.category, m.card))
+      .filter((m) => m.recurring && kindOk(m) && matches(m.description, m.category, m.card))
       .sort((a, b) => (a.kind === b.kind ? movementARS(b, wallet.state.rates) - movementARS(a, wallet.state.rates) : a.kind === 'income' ? -1 : 1)),
   );
   const cuotas = $derived(
@@ -35,7 +37,7 @@
   );
   const byDay = $derived.by(() => {
     const list = inMonth
-      .filter((m) => !m.recurring && (filter === 'all' || m.kind === filter) && matches(m.description, m.category, m.card))
+      .filter((m) => !m.recurring && kindOk(m) && matches(m.description, m.category, m.card))
       .sort((a, b) => b.date.localeCompare(a.date));
     const groups: { date: string; items: Movement[] }[] = [];
     for (const m of list) {
@@ -46,6 +48,12 @@
     return groups;
   });
   const sum = $derived(summarize(wallet.state, ym));
+  const cardsSum = $derived(
+    fixed.reduce((t, m) => t + movementARS(m, wallet.state.rates), 0) +
+      byDay.reduce((t, g) => t + g.items.reduce((u, m) => u + movementARS(m, wallet.state.rates), 0), 0) +
+      cuotas.reduce((t, e) => t + e.amount, 0),
+  );
+  const cuotasSum = $derived(cuotas.reduce((t, e) => t + e.amount, 0));
   /** Lo que cae este mes en cada tarjeta. */
   const cardTotals = $derived.by(() => {
     const t = new Map<string, number>();
@@ -57,7 +65,7 @@
   const payOptions = $derived([...new Set([...wallet.state.cards.map((c) => c.name), ...wallet.state.movements.map((m) => m.card), ...wallet.state.plans.map((p) => p.card)].filter(Boolean) as string[])]);
   const allCats = $derived(
     [...new Set(
-      filter === 'expense'
+      filter === 'expense' || filter === 'card'
         ? wallet.state.categories.expense
         : filter === 'income'
           ? wallet.state.categories.income
@@ -90,11 +98,18 @@
   </div>
 </div>
 
+{#if isCard}
+<dl class="totals two">
+  <div><dt>{pay ? pay : 'En tarjetas'}</dt><dd class="num">{fmt(cardsSum)}</dd></div>
+  <div><dt>De eso, en cuotas</dt><dd class="num">{fmt(cuotasSum)}</dd></div>
+</dl>
+{:else}
 <dl class="totals">
   <div><dt>Ingresos</dt><dd class="num inc">{fmt(sum.income)}</dd></div>
   <div><dt>Gastos</dt><dd class="num">{fmt(sum.expenses)}</dd></div>
   <div><dt>Balance</dt><dd class="num" class:neg={sum.balance < 0}>{fmt(sum.balance)}</dd></div>
 </dl>
+{/if}
 
 {#if usesForeign}<div class="ratesline"><RatesBar /></div>{/if}
 
@@ -103,25 +118,22 @@
     <button aria-pressed={filter === 'all'} onclick={() => (filter = 'all')}>Todos</button>
     <button aria-pressed={filter === 'expense'} onclick={() => (filter = 'expense')}>Gastos</button>
     <button aria-pressed={filter === 'income'} onclick={() => (filter = 'income')}>Ingresos</button>
+    <button aria-pressed={filter === 'card'} onclick={() => (filter = 'card')}>Tarjetas</button>
   </div>
   <input class="input" type="search" placeholder="Buscar" bind:value={query} aria-label="Buscar" />
 </div>
 
-{#if cardTotals.length}
-  <ul class="cardtotals" aria-label="Total por tarjeta en el mes">
-    {#each cardTotals as [name, total] (name)}
-      <li><Icon name="card" size={16} /> {name} <b class="num">{fmt(total)}</b>{#if limitOf(name)}<span class="muted">de {fmt(limitOf(name) ?? 0)}</span>{/if}</li>
+{#if isCard}
+  <div class="catbar" role="group" aria-label="Tarjeta">
+    <button class="cat" aria-pressed={pay === ''} onclick={() => (pay = '')}><Icon name="card" size={15} /> Todas</button>
+    {#each payOptions as c (c)}
+      {@const tot = cardTotals.find(([n]) => n === c)?.[1] ?? 0}
+      <button class="cat" aria-pressed={pay === c} onclick={() => (pay = pay === c ? '' : c)}>
+        {c} <span class="ctot">{fmt(tot)}{#if limitOf(c)} / {fmt(limitOf(c) ?? 0)}{/if}</span>
+      </button>
     {/each}
-  </ul>
+  </div>
 {/if}
-
-<div class="catbar" role="group" aria-label="Medio de pago">
-  <button class="cat" aria-pressed={pay === ''} onclick={() => (pay = '')}>Todos los pagos</button>
-  <button class="cat" aria-pressed={pay === 'cash'} onclick={() => (pay = 'cash')}>Efectivo o débito</button>
-  {#each payOptions as c (c)}
-    <button class="cat" aria-pressed={pay === c} onclick={() => (pay = pay === c ? '' : c)}><Icon name="card" size={15} /> {c}</button>
-  {/each}
-</div>
 
 <div class="catbar" role="group" aria-label="Categorías">
   <button class="cat" aria-pressed={cats.length === 0} onclick={() => (cats = [])}>Todas</button>
@@ -204,8 +216,8 @@
   .ratesline { margin-bottom: 16px; }
   .filters { display: grid; gap: 10px; margin-bottom: 18px; }
   @media (min-width: 720px) { .filters { grid-template-columns: auto minmax(0, 1fr); align-items: center; } }
-  .cardtotals { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; }
-  .cardtotals li { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--field); font-size: 14px; }
+  .totals.two { grid-template-columns: 1fr 1fr; }
+  .ctot { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
   .cat { display: inline-flex; align-items: center; gap: 6px; }
   .catbar { display: flex; gap: 8px; margin: 0 -4px 10px; padding: 2px 4px; overflow-x: auto; scrollbar-width: none; }
   .catbar::-webkit-scrollbar { display: none; }

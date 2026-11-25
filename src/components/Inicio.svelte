@@ -6,14 +6,31 @@
   import RatesBar from './RatesBar.svelte';
   import Legend from './Legend.svelte';
   import { installmentsInMonth, movementARS, movementInMonth, projection, summarize } from '../lib/calc';
-  import { currentYM, dayLabel, monthName } from '../lib/dates';
+  import { addMonths, currentYM, dayLabel, monthName } from '../lib/dates';
   import { fmt } from '../lib/format';
   import { router } from '../lib/router.svelte';
   import { SERIES } from '../lib/series';
   import { wallet } from '../lib/store.svelte';
 
   const now = currentYM();
-  const s = $derived(summarize(wallet.state, now));
+  const MONTHS_AHEAD = 12;
+  const slides = $derived(
+    Array.from({ length: MONTHS_AHEAD }, (_, i) => {
+      const ym = addMonths(now, i);
+      const sm = summarize(wallet.state, ym);
+      return { ym, s: sm, pct: sm.income > 0 ? Math.min(100, Math.round((sm.expenses / sm.income) * 100)) : 0 };
+    }),
+  );
+  let slide = $state(0);
+  let track = $state<HTMLDivElement>();
+  function onScroll() {
+    if (!track) return;
+    slide = Math.max(0, Math.min(MONTHS_AHEAD - 1, Math.round(track.scrollLeft / track.clientWidth)));
+  }
+  function goSlide(i: number) {
+    const n = Math.max(0, Math.min(MONTHS_AHEAD - 1, i));
+    track?.scrollTo({ left: n * (track?.clientWidth ?? 0), behavior: 'smooth' });
+  }
   const next = $derived(projection(wallet.state, now, 6));
   let selected = $state<string | null>(null);
 
@@ -53,39 +70,48 @@
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 5),
   );
-  const spentPct = $derived(s.income > 0 ? Math.min(100, Math.round((s.expenses / s.income) * 100)) : 0);
   const sel = $derived(next.find((m) => m.ym === selected) ?? null);
-  const installmentsShare = $derived(s.cuotas + s.loans);
   // Sobre la banda azul, los fijos van en blanco para que se vean.
   const heroColor = { fixed: '#ffffff', variable: 'rgba(255,255,255,.55)', loans: 'var(--s-loans)', cuotas: 'var(--s-cuotas)' };
 </script>
 
-<section class="hero">
-  <div class="hero-top">
-    <p class="month">{monthName(now)}</p>
-    <h1 class="balance num" class:neg={s.balance < 0}>{fmt(s.balance)}</h1>
-    <p class="sub">
-      {#if s.income > 0}
-        Te queda este mes después de gastar el {spentPct}% de lo que entró.
-      {:else}
-        Cargá tus ingresos para ver cuánto te queda.
-      {/if}
-    </p>
-  </div>
-
-  <div class="meter" aria-hidden="true">
-    {#each SERIES as ser}
-      {#if s[ser.key] > 0}
-        <span style:width={(s[ser.key] / Math.max(s.income, s.expenses, 1)) * 100 + '%'} style:background={heroColor[ser.key]}></span>
-      {/if}
+<section class="hero" aria-roledescription="carrusel" aria-label="Resumen por mes">
+  <div class="track" bind:this={track} onscroll={onScroll}>
+    {#each slides as sl, i (sl.ym)}
+      <div class="slide" role="group" aria-label={monthName(sl.ym)} aria-hidden={i !== slide}>
+        <p class="month">{monthName(sl.ym)}{i === 0 ? ' · este mes' : ''}</p>
+        <h1 class="balance num" class:neg={sl.s.balance < 0}>{fmt(sl.s.balance)}</h1>
+        <p class="sub">
+          {#if sl.s.income > 0}
+            {i === 0 ? 'Te queda este mes' : 'Te quedaría'} después de gastar el {sl.pct}% de lo que {i === 0 ? 'entró' : 'entra'}.
+          {:else if i === 0}
+            Cargá tus ingresos para ver cuánto te queda.
+          {:else}
+            Sin ingresos fijos cargados para este mes.
+          {/if}
+        </p>
+        <div class="meter" aria-hidden="true">
+          {#each SERIES as ser}
+            {#if sl.s[ser.key] > 0}
+              <span style:width={(sl.s[ser.key] / Math.max(sl.s.income, sl.s.expenses, 1)) * 100 + '%'} style:background={heroColor[ser.key]}></span>
+            {/if}
+          {/each}
+        </div>
+        <dl class="figures">
+          <div><dt>Ingresos</dt><dd class="num">{fmt(sl.s.income)}</dd></div>
+          <div><dt>Gastos</dt><dd class="num">{fmt(sl.s.expenses)}</dd></div>
+          <div><dt>Cuotas y préstamos</dt><dd class="num">{fmt(sl.s.cuotas + sl.s.loans)}</dd></div>
+        </dl>
+      </div>
     {/each}
   </div>
-
-  <dl class="figures">
-    <div><dt>Ingresos</dt><dd class="num">{fmt(s.income)}</dd></div>
-    <div><dt>Gastos</dt><dd class="num">{fmt(s.expenses)}</dd></div>
-    <div><dt>Cuotas y préstamos</dt><dd class="num">{fmt(installmentsShare)}</dd></div>
-  </dl>
+  <div class="hero-nav">
+    <button class="hn" aria-label="Mes anterior" disabled={slide === 0} onclick={() => goSlide(slide - 1)}><Icon name="chevL" size={18} /></button>
+    <div class="dots" aria-hidden="true">
+      {#each slides as sl, i (sl.ym)}<button tabindex="-1" class:on={i === slide} onclick={() => goSlide(i)} aria-label={monthName(sl.ym)}></button>{/each}
+    </div>
+    <button class="hn" aria-label="Mes siguiente" disabled={slide === MONTHS_AHEAD - 1} onclick={() => goSlide(slide + 1)}><Icon name="chevR" size={18} /></button>
+  </div>
 </section>
 
 <div class="ratesline"><RatesBar /></div>
@@ -174,9 +200,19 @@
 
 <style>
   .hero {
-    background: var(--cobalt); color: #fff; border-radius: 28px; padding: clamp(20px, 4vw, 32px);
-    display: grid; gap: 18px; position: relative; overflow: hidden;
+    background: var(--cobalt); color: #fff; border-radius: 28px;
+    display: grid; gap: 14px; position: relative; overflow: hidden;
   }
+  .hero { padding: 0 0 14px; }
+  .track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .track::-webkit-scrollbar { display: none; }
+  .slide { flex: 0 0 100%; scroll-snap-align: start; display: grid; gap: 18px; padding: clamp(20px, 4vw, 32px) clamp(20px, 4vw, 32px) 4px; box-sizing: border-box; }
+  .hero-nav { display: flex; align-items: center; justify-content: center; gap: 10px; position: relative; z-index: 1; }
+  .hn { width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.16); color: #fff; display: grid; place-items: center; }
+  .hn:disabled { opacity: 0.3; }
+  .dots { display: flex; gap: 6px; align-items: center; }
+  .dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.35); }
+  .dots button.on { width: 20px; border-radius: 4px; background: #fff; }
   .hero::after {
     content: ''; position: absolute; right: -60px; top: -80px; width: 260px; height: 260px; border-radius: 50%;
     background: radial-gradient(circle, rgba(255, 255, 255, 0.16), transparent 70%); pointer-events: none;
