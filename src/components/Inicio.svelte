@@ -308,10 +308,9 @@
   .inv .line { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
   .inv em { font-style: normal; font-weight: 500; opacity: 0.85; font-size: 12px; }
   .inv .line b { font-size: clamp(14px, 3.8vw, 17px); }
-  .pair > .rest { background: rgba(147, 197, 253, 0.28); box-shadow: inset 0 0 0 1px rgba(191, 219, 254, 0.35); }
-  .rest b { justify-self: start; padding: 4px 12px; border-radius: 999px; background: #fff; }
-  .rest.pos b { color: #0a7a45; }
-  .rest.neg b { color: #c4153f; }
+  .rest b { justify-self: start; padding: 4px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); }
+  .rest.pos b { color: #7bf0ae; }
+  .rest.neg b { color: #ff8fa0; }
   .figures dd { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: clamp(15px, 3.4vw, 20px); }
 
   .ratesline { margin-top: 16px; }
