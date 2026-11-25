@@ -79,11 +79,11 @@
   <div class="track" bind:this={track} onscroll={onScroll}>
     {#each slides as sl, i (sl.ym)}
       <div class="slide" role="group" aria-label={monthName(sl.ym)} aria-hidden={i !== slide}>
-        <p class="month">{monthName(sl.ym)}{#if i === 0}<span class="now"> · este mes</span>{/if}</p>
-        <h1 class="balance num" class:neg={sl.s.balance < 0}>{fmt(sl.s.balance)}</h1>
+        <p class="month">Gastos de <span class="mname">{monthName(sl.ym)}</span></p>
+        <h1 class="balance num">{fmt(sl.s.expenses)}</h1>
         <p class="sub">
           {#if sl.s.income > 0}
-            {i === 0 ? 'Te queda este mes' : 'Te quedaría'} después de gastar el {sl.pct}% de lo que {i === 0 ? 'entró' : 'entra'}.
+            Es el {sl.pct}% de lo que {i === 0 ? 'entró' : 'entra'} este mes.
           {:else if i === 0}
             Cargá tus ingresos para ver cuánto te queda.
           {:else}
@@ -99,8 +99,9 @@
         </div>
         <dl class="figures">
           <div><dt>Ingresos</dt><dd class="num">{fmt(sl.s.income)}</dd></div>
-          <div><dt>Gastos</dt><dd class="num">{fmt(sl.s.expenses)}</dd></div>
           <div><dt>Cuotas y préstamos</dt><dd class="num">{fmt(sl.s.cuotas + sl.s.loans)}</dd></div>
+          <div><dt>Gastos fijos</dt><dd class="num">{fmt(sl.s.fixed)}</dd></div>
+          <div><dt>Gastos variables</dt><dd class="num">{fmt(sl.s.variable)}</dd></div>
         </dl>
         <div class="rest" class:pos={sl.s.balance >= 0} class:neg={sl.s.balance < 0}>
           <span>Resto del sueldo</span>
@@ -221,16 +222,15 @@
     content: ''; position: absolute; right: -60px; top: -80px; width: 260px; height: 260px; border-radius: 50%;
     background: radial-gradient(circle, rgba(255, 255, 255, 0.16), transparent 70%); pointer-events: none;
   }
-  .month { font-weight: 600; opacity: 0.85; text-transform: capitalize; }
-  .now { text-transform: none; }
+  .month { font-weight: 600; opacity: 0.85; }
+  .mname { text-transform: capitalize; }
   .balance { font-size: clamp(40px, 9vw, 64px); font-weight: 800; letter-spacing: -0.03em; margin: 4px 0 6px; color: #fff; }
-  .balance.neg { color: #ffd0da; }
   .sub { opacity: 0.85; max-width: 46ch; }
   .meter { display: flex; height: 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); overflow: hidden; gap: 2px; }
   .meter span { display: block; height: 100%; }
-  .figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+  .figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
   .figures div { background: rgba(255, 255, 255, 0.1); border-radius: 14px; padding: 10px 12px; }
-  .figures dt { font-size: 13px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .figures dt { font-size: 12px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .figures dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .figures div { min-width: 0; }
   .rest { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.12); font-weight: 600; }
@@ -274,8 +274,4 @@
     background: var(--field); color: var(--muted);
   }
   .edit:hover { color: var(--cobalt); }
-  @media (max-width: 420px) {
-    .figures { grid-template-columns: 1fr 1fr; }
-    .figures div:last-child { grid-column: span 2; }
-  }
 </style>
