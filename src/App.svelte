@@ -12,6 +12,7 @@
   import { router, type Route } from './lib/router.svelte';
   import { busy } from './lib/busy.svelte';
   import { theme } from './lib/theme.svelte';
+  import HeroScene from './components/HeroScene.svelte';
   import { wallet } from './lib/store.svelte';
 
   const nav: { route: Route; label: string; icon: string }[] = [
@@ -89,6 +90,7 @@
   </header>
 
   <main>
+    {#if router.route === 'inicio'}<div class="bg-scene" aria-hidden="true"><HeroScene /></div>{/if}
     {#if wallet.state.sample && router.route !== 'ajustes'}
       <div class="sample-note small">
         <span>Estás viendo <b>datos de ejemplo</b>. Se borran solos cuando cargás tu primer movimiento.</span>
@@ -141,7 +143,10 @@
 </div>
 
 <style>
-  .shell { min-height: 100dvh; }
+  .shell { min-height: 100dvh; position: relative; }
+  /* Fondo a todo el ancho, debajo del encabezado, de media pantalla de alto. */
+  .bg-scene { position: absolute; left: 0; right: 0; height: 50dvh; margin-top: -8px; z-index: 0; pointer-events: none; }
+  main > :global(:not(.bg-scene)) { position: relative; z-index: 1; }
   main {
     max-width: 1120px; margin: 0 auto;
     padding: 8px max(4vw, 16px) calc(var(--nav-h) + 32px + env(safe-area-inset-bottom));
@@ -231,5 +236,6 @@
     .rail-foot { margin-top: auto; display: grid; gap: 10px; }
     .sync { display: flex; gap: 6px; align-items: center; padding: 0 14px; }
     main { padding: 28px 40px 48px; }
+    .bg-scene { left: 240px; margin-top: -28px; }
   }
 </style>
