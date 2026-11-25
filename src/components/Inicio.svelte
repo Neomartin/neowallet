@@ -62,7 +62,8 @@
     return out.sort((a, b) => b.ars - a.ars);
   });
   const filtered = $derived(only.length ? items.filter((i) => only.includes(i.kind)) : items);
-  const shown = $derived(filtered.slice(0, LIMIT));
+  let expanded = $state(false);
+  const shown = $derived(expanded ? filtered : filtered.slice(0, LIMIT));
   const hiddenCount = $derived(Math.max(0, filtered.length - LIMIT));
   const filteredTotal = $derived(filtered.reduce((t, i) => t + i.ars, 0));
   const colorOf = (k: string) => SERIES.find((x) => x.key === k)?.color ?? 'var(--ink)';
@@ -156,7 +157,7 @@
   <section class="card">
     <div class="head">
       <h2>Gastos de <span class="cap">{monthName(month)}</span></h2>
-      <button class="btn ghost small" onclick={() => router.go('movimientos')}>Ver más</button>
+      <button class="goto" aria-label="Ir a Movimientos" title="Ir a Movimientos" onclick={() => router.go('movimientos')}><Icon name="list" size={20} /></button>
     </div>
     {#if shown.length}
       <p class="small muted sumline">
@@ -173,9 +174,9 @@
           </li>
         {/each}
       </ul>
-      {#if hiddenCount}
-        <button class="btn ghost small more" onclick={() => router.go(only.some((k) => k === 'loans' || k === 'cuotas') && only.every((k) => k === 'loans' || k === 'cuotas') ? 'cuotas' : 'movimientos')}>
-          Y {hiddenCount} más
+      {#if hiddenCount || expanded}
+        <button class="btn ghost small more" aria-expanded={expanded} onclick={() => (expanded = !expanded)}>
+          {expanded ? 'Ver menos' : `Ver ${hiddenCount} más`} <Icon name={expanded ? 'up' : 'down'} size={16} />
         </button>
       {/if}
     {:else}
@@ -276,6 +277,7 @@
     width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px;
     padding: 12px 14px; background: none; border: 0; text-align: left; border-radius: var(--radius-m);
   }
+  .goto { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 14px; background: var(--cobalt); color: #fff; box-shadow: 0 8px 18px -10px var(--cobalt); }
   .more { margin-top: 10px; width: 100%; }
   .rows { list-style: none; margin: 0; padding: 0; }
   .rows li + li { border-top: 1px solid var(--line); }
