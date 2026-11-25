@@ -1,0 +1,36 @@
+export const ROUTES = ['inicio', 'movimientos', 'nuevo', 'cuotas', 'proyeccion', 'ajustes'] as const;
+export type Route = (typeof ROUTES)[number];
+
+function fromHash(): Route {
+  const h = (typeof location !== 'undefined' ? location.hash : '').replace(/^#/, '');
+  return (ROUTES as readonly string[]).includes(h) ? (h as Route) : 'inicio';
+}
+
+class Router {
+  route = $state<Route>(fromHash());
+  /** Datos efímeros para la vista destino (p. ej. qué editar). No van en la URL. */
+  params = $state<Record<string, string>>({});
+
+  constructor() {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('hashchange', () => {
+        this.route = fromHash();
+      });
+    }
+  }
+
+  go(r: Route, params: Record<string, string> = {}) {
+    this.params = params;
+    try {
+      if (location.hash !== '#' + r) location.hash = r;
+    } catch {
+      /* sin acceso al hash */
+    }
+    this.route = r;
+    try {
+      window.scrollTo({ top: 0 });
+    } catch {}
+  }
+}
+
+export const router = new Router();

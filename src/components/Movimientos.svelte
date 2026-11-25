@@ -1,0 +1,168 @@
+<script lang="ts">
+  import Icon from './Icon.svelte';
+  import { installmentsInMonth, movementInMonth, summarize } from '../lib/calc';
+  import { addMonths, currentYM, dayLabel, monthName } from '../lib/dates';
+  import { fmt } from '../lib/format';
+  import { router } from '../lib/router.svelte';
+  import { wallet } from '../lib/store.svelte';
+  import { toasts } from '../lib/toast.svelte';
+  import type { Movement } from '../lib/types';
+
+  let ym = $state(currentYM());
+  let filter = $state<'all' | 'expense' | 'income'>('all');
+  let category = $state('');
+  let query = $state('');
+
+  const q = $derived(query.trim().toLowerCase());
+  const matches = (desc: string, cat: string) =>
+    (!category || cat === category) && (!q || desc.toLowerCase().includes(q) || cat.toLowerCase().includes(q));
+
+  const inMonth = $derived(wallet.state.movements.filter((m) => movementInMonth(m, ym)));
+  const fixed = $derived(
+    inMonth
+      .filter((m) => m.recurring && (filter === 'all' || m.kind === filter) && matches(m.description, m.category))
+      .sort((a, b) => (a.kind === b.kind ? b.amount - a.amount : a.kind === 'income' ? -1 : 1)),
+  );
+  const cuotas = $derived(
+    filter === 'income'
+      ? []
+      : installmentsInMonth(wallet.state.plans, ym).filter((e) => matches(e.plan.description, e.plan.category)),
+  );
+  const byDay = $derived.by(() => {
+    const list = inMonth
+      .filter((m) => !m.recurring && (filter === 'all' || m.kind === filter) && matches(m.description, m.category))
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const groups: { date: string; items: Movement[] }[] = [];
+    for (const m of list) {
+      const g = groups.at(-1);
+      if (g && g.date === m.date) g.items.push(m);
+      else groups.push({ date: m.date, items: [m] });
+    }
+    return groups;
+  });
+  const sum = $derived(summarize(wallet.state, ym));
+  const allCats = $derived([...wallet.state.categories.expense, ...wallet.state.categories.income]);
+  const nothing = $derived(!fixed.length && !cuotas.length && !byDay.length);
+
+  function remove(m: Movement) {
+    const removed = wallet.removeMovement(m.id);
+    if (removed) toasts.show('Movimiento borrado', { label: 'Deshacer', run: () => wallet.restoreMovement(removed) });
+  }
+</script>
+
+<div class="top">
+  <h1>Movimientos</h1>
+  <div class="month-nav">
+    <button class="icon-btn" aria-label="Mes anterior" onclick={() => (ym = addMonths(ym, -1))}><Icon name="chevL" /></button>
+    <button class="month" onclick={() => (ym = currentYM())} title="Volver al mes actual">{monthName(ym)}</button>
+    <button class="icon-btn" aria-label="Mes siguiente" onclick={() => (ym = addMonths(ym, 1))}><Icon name="chevR" /></button>
+  </div>
+</div>
+
+<dl class="totals">
+  <div><dt>Ingresos</dt><dd class="num inc">{fmt(sum.income)}</dd></div>
+  <div><dt>Gastos</dt><dd class="num">{fmt(sum.expenses)}</dd></div>
+  <div><dt>Balance</dt><dd class="num" class:neg={sum.balance < 0}>{fmt(sum.balance)}</dd></div>
+</dl>
+
+<div class="filters">
+  <div class="seg" role="group" aria-label="Tipo">
+    <button aria-pressed={filter === 'all'} onclick={() => (filter = 'all')}>Todos</button>
+    <button aria-pressed={filter === 'expense'} onclick={() => (filter = 'expense')}>Gastos</button>
+    <button aria-pressed={filter === 'income'} onclick={() => (filter = 'income')}>Ingresos</button>
+  </div>
+  <select class="input" bind:value={category} aria-label="Categoría">
+    <option value="">Todas las categorías</option>
+    {#each allCats as c}<option value={c}>{c}</option>{/each}
+  </select>
+  <input class="input" type="search" placeholder="Buscar" bind:value={query} aria-label="Buscar" />
+</div>
+
+{#if nothing}
+  <div class="empty">
+    <p>No hay movimientos en {monthName(ym)}{q || category || filter !== 'all' ? ' con esos filtros' : ''}.</p>
+    <button class="btn small" onclick={() => router.go('nuevo')}>Cargar movimiento</button>
+  </div>
+{/if}
+
+{#if fixed.length}
+  <section>
+    <h2 class="group"><Icon name="repeat" size={18} /> Fijos del mes</h2>
+    <ul class="rows card">
+      {#each fixed as m (m.id)}
+        <li>
+          <button class="row" onclick={() => router.go('nuevo', { mov: m.id })}>
+            <span class="r-main"><b>{m.description || m.category}</b><span class="small muted">{m.category} · todos los meses</span></span>
+            <span class="num amt" class:inc={m.kind === 'income'}>{m.kind === 'income' ? '+' : '−'}{fmt(m.amount)}</span>
+          </button>
+          <button class="icon-btn" aria-label="Borrar" onclick={() => remove(m)}><Icon name="trash" size={18} /></button>
+        </li>
+      {/each}
+    </ul>
+  </section>
+{/if}
+
+{#if cuotas.length}
+  <section>
+    <h2 class="group"><Icon name="card" size={18} /> Cuotas y préstamos</h2>
+    <ul class="rows card">
+      {#each cuotas as e (e.plan.id)}
+        <li>
+          <button class="row" onclick={() => router.go('nuevo', { plan: e.plan.id })}>
+            <span class="r-main">
+              <b>{e.plan.description}</b>
+              <span class="small muted">{e.plan.type === 'prestamo' ? 'Préstamo' : e.plan.category} · cuota {e.number} de {e.plan.installments}</span>
+            </span>
+            <span class="num amt">−{fmt(e.amount)}</span>
+          </button>
+          <span class="tag" style:background={e.plan.type === 'prestamo' ? 'var(--s-loans)' : 'var(--s-cuotas)'}></span>
+        </li>
+      {/each}
+    </ul>
+  </section>
+{/if}
+
+{#each byDay as g (g.date)}
+  <section>
+    <h2 class="group day">{dayLabel(g.date)}</h2>
+    <ul class="rows card">
+      {#each g.items as m (m.id)}
+        <li>
+          <button class="row" onclick={() => router.go('nuevo', { mov: m.id })}>
+            <span class="r-main"><b>{m.description || m.category}</b><span class="small muted">{m.category}</span></span>
+            <span class="num amt" class:inc={m.kind === 'income'}>{m.kind === 'income' ? '+' : '−'}{fmt(m.amount)}</span>
+          </button>
+          <button class="icon-btn" aria-label="Borrar" onclick={() => remove(m)}><Icon name="trash" size={18} /></button>
+        </li>
+      {/each}
+    </ul>
+  </section>
+{/each}
+
+<style>
+  .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 0 16px; }
+  .month-nav { display: flex; align-items: center; gap: 4px; background: var(--field); border-radius: 999px; padding: 2px; }
+  .month { border: 0; background: none; font-weight: 700; min-width: 150px; min-height: 44px; text-transform: capitalize; }
+  .totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; }
+  .totals div { padding: 12px 14px; border-radius: var(--radius-m); background: var(--field); }
+  .totals dt { font-size: 13px; color: var(--muted); }
+  .totals dd { margin: 0; font-family: var(--font-display); font-size: clamp(16px, 3.5vw, 22px); font-weight: 700; }
+  .inc { color: var(--income); }
+  .neg { color: var(--negative); }
+  .filters { display: grid; gap: 10px; margin-bottom: 18px; }
+  @media (min-width: 720px) { .filters { grid-template-columns: auto minmax(0, 220px) minmax(0, 1fr); align-items: center; } }
+  section { margin-bottom: 18px; }
+  .group { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--muted); margin: 0 0 8px 4px; font-family: var(--font-body); font-weight: 700; }
+  .group.day { text-transform: capitalize; }
+  .rows { list-style: none; margin: 0; padding: 4px 8px; }
+  .rows li { display: flex; align-items: center; gap: 4px; }
+  .rows li + li { border-top: 1px solid var(--line); }
+  .row {
+    flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 12px 8px; background: none; border: 0; text-align: left; border-radius: 10px;
+  }
+  .row:hover { background: var(--field); }
+  .r-main { display: grid; }
+  .amt { font-weight: 700; }
+  .tag { width: 6px; height: 28px; border-radius: 3px; margin: 0 19px; flex: none; }
+</style>

@@ -1,0 +1,147 @@
+<script lang="ts">
+  import { monthShort } from '../lib/dates';
+  import { fmtCompact } from '../lib/format';
+  import { SERIES } from '../lib/series';
+  import type { MonthSummary, YM } from '../lib/types';
+
+  let {
+    data,
+    height = 300,
+    selected = $bindable<YM | null>(null),
+    showIncome = true,
+    compact = false,
+    current,
+  }: {
+    data: MonthSummary[];
+    height?: number;
+    selected?: YM | null;
+    showIncome?: boolean;
+    compact?: boolean;
+    current?: YM;
+  } = $props();
+
+  let width = $state(0);
+
+  const pad = $derived({ top: 14, right: 6, bottom: 26, left: compact ? 6 : 46 });
+  const innerW = $derived(Math.max(0, width - pad.left - pad.right));
+  const innerH = $derived(height - pad.top - pad.bottom);
+
+  function niceMax(v: number) {
+    if (v <= 0) return 1;
+    const p = Math.pow(10, Math.floor(Math.log10(v)));
+    const n = v / p;
+    const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
+    return step * p;
+  }
+
+  const max = $derived(
+    niceMax(Math.max(1, ...data.map((d) => Math.max(d.expenses, showIncome ? d.income : 0))) * 1.05),
+  );
+  const ticks = $derived([0, 0.25, 0.5, 0.75, 1].map((t) => t * max));
+  const slot = $derived(data.length ? innerW / data.length : 0);
+  const barW = $derived(Math.max(4, Math.min(44, slot * 0.62)));
+  const y = (v: number) => pad.top + innerH - (v / max) * innerH;
+  const labelEvery = $derived(slot < 34 ? (slot < 20 ? 3 : 2) : 1);
+
+  const bars = $derived(
+    data.map((d, i) => {
+      const cx = pad.left + slot * i + slot / 2;
+      let acc = 0;
+      const segs = SERIES.map((s) => {
+        const v = d[s.key];
+        const y0 = y(acc);
+        acc += v;
+        const y1 = y(acc);
+        return { color: s.color, y: y1, h: Math.max(0, y0 - y1), v };
+      }).filter((s) => s.v > 0);
+      return { d, cx, segs, top: y(acc) };
+    }),
+  );
+
+  const incomePath = $derived(
+    bars.map((b, i) => `${i ? 'L' : 'M'}${b.cx.toFixed(1)},${y(b.d.income).toFixed(1)}`).join(''),
+  );
+
+  function pick(ym: YM) {
+    selected = selected === ym ? null : ym;
+  }
+
+  function onKey(e: KeyboardEvent) {
+    if (!data.length) return;
+    const idx = Math.max(0, data.findIndex((d) => d.ym === selected));
+    if (e.key === 'ArrowRight') { selected = data[Math.min(data.length - 1, idx + 1)].ym; e.preventDefault(); }
+    if (e.key === 'ArrowLeft') { selected = data[Math.max(0, idx - 1)].ym; e.preventDefault(); }
+  }
+</script>
+
+<div
+  class="chart"
+  style:height={height + 'px'}
+  bind:clientWidth={width}
+  role="toolbar"
+  aria-label="Gastos por mes. Usá las flechas para recorrer los meses"
+  tabindex="0"
+  onkeydown={onKey}
+>
+  {#if width > 0}
+    <svg {width} {height} aria-hidden="true">
+      {#if !compact}
+        {#each ticks as t}
+          <line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} class="grid" />
+          <text x={pad.left - 8} y={y(t) + 4} text-anchor="end" class="tick">{fmtCompact(t)}</text>
+        {/each}
+      {:else}
+        <line x1={pad.left} x2={width - pad.right} y1={y(0)} y2={y(0)} class="grid" />
+      {/if}
+
+      {#each bars as b, i (b.d.ym)}
+        {@const isSel = selected === b.d.ym}
+        {@const dim = selected !== null && !isSel}
+        <g class="bar" class:dim>
+          <rect
+            x={b.cx - slot / 2} y={pad.top} width={slot} height={innerH}
+            class="hit" class:sel={isSel}
+            role="button" tabindex="-1" aria-label={b.d.ym}
+            onclick={() => pick(b.d.ym)}
+            onkeydown={(e) => e.key === 'Enter' && pick(b.d.ym)}
+          />
+          {#each b.segs as s, k}
+            <rect
+              x={b.cx - barW / 2} y={s.y} width={barW} height={s.h} fill={s.color}
+              rx={k === b.segs.length - 1 ? Math.min(6, barW / 4) : 0}
+              pointer-events="none"
+            />
+          {/each}
+          {#if i % labelEvery === 0}
+            <text x={b.cx} y={height - 7} text-anchor="middle" class="xl" class:now={b.d.ym === current}>
+              {monthShort(b.d.ym, !compact && (i === 0 || b.d.ym.endsWith('-01')))}
+            </text>
+          {/if}
+        </g>
+      {/each}
+
+      {#if showIncome && data.some((d) => d.income > 0)}
+        <path d={incomePath} class="income" />
+        {#each bars as b}
+          <circle cx={b.cx} cy={y(b.d.income)} r={compact ? 2.5 : 3.5} class="income-dot" />
+        {/each}
+      {/if}
+    </svg>
+  {/if}
+</div>
+
+<style>
+  .chart { position: relative; width: 100%; outline: none; border-radius: 12px; }
+  .chart:focus-visible { outline: 3px solid color-mix(in srgb, var(--cobalt) 45%, transparent); }
+  svg { display: block; overflow: visible; }
+  .grid { stroke: var(--line); stroke-width: 1; }
+  .tick { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+  .xl { font-size: 11.5px; fill: var(--muted); font-weight: 500; }
+  .xl.now { fill: var(--ink); font-weight: 800; }
+  .hit { fill: transparent; cursor: pointer; }
+  .hit.sel { fill: color-mix(in srgb, var(--cobalt) 9%, transparent); }
+  .bar { transition: opacity 0.15s; }
+  .bar.dim { opacity: 0.45; }
+  .income { fill: none; stroke: var(--s-income); stroke-width: 2.5; stroke-linejoin: round; pointer-events: none; }
+  .income-dot { fill: var(--surface); stroke: var(--s-income); stroke-width: 2; pointer-events: none; }
+</style>

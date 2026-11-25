@@ -1,0 +1,46 @@
+# NeoWallet
+
+Billetera personal para registrar ingresos y gastos, compras en cuotas y préstamos, con una proyección mes a mes de cómo van a cambiar tus gastos.
+
+Hecha con **Svelte 5 + Vite + TypeScript**, solo frontend.
+
+## Qué hace
+
+- **Inicio:** balance del mes, ingresos contra gastos, lo que va a cuotas y los próximos 6 meses.
+- **Movimientos:** gastos e ingresos por mes, fijos (se repiten todos los meses) y únicos, con filtros y búsqueda.
+- **Cargar:** gasto, ingreso, compra en cuotas o préstamo.
+  - Cuotas: cargás el total y la cantidad de cuotas (o el valor de la cuota) y se calcula el resto.
+  - Préstamo: monto, cuotas y TNA, con cuota por sistema francés y tabla de amortización. También podés cargar la cuota que te pasó el banco.
+  - Primera cuota: mismo mes, mes siguiente o el mes que elijas.
+- **Cuotas:** cada plan con su progreso, lo que falta pagar y cuándo termina.
+- **Proyección:** gráfico de barras apiladas (fijos, variables, préstamos y cuotas) con la línea de ingresos, a 6, 12 o 24 meses.
+- **Ajustes:** categorías editables, copia y restauración de datos en JSON.
+
+## Dónde se guardan los datos
+
+- Siempre en el navegador (`localStorage`).
+- Publicada como página de Claude, además se guardan en la cuenta del usuario, privados, y se sincronizan entre dispositivos.
+
+Las cuotas de cada mes no se guardan una por una: se calculan a partir del plan (total, cantidad de cuotas y primer mes), así que editar un plan recalcula todo.
+
+## Desarrollo
+
+```bash
+npm install
+npm run dev      # servidor local
+npm run build    # genera dist/
+npm run check    # chequeo de tipos
+```
+
+## Estructura
+
+```
+src/
+  App.svelte              layout, navegación
+  lib/
+    calc.ts               cálculo de cuotas, sistema francés, resúmenes y proyección
+    dates.ts              utilidades de meses
+    store.svelte.ts       estado y persistencia
+    router.svelte.ts      ruteo por hash (#inicio, #movimientos, …)
+  components/             pantallas y componentes
+```

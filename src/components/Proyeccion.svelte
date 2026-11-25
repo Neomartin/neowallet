@@ -1,0 +1,180 @@
+<script lang="ts">
+  import StackedChart from './StackedChart.svelte';
+  import { endingPlans, installmentsInMonth, projection } from '../lib/calc';
+  import { addMonths, currentYM, monthName, monthShort } from '../lib/dates';
+  import { fmt } from '../lib/format';
+  import { SERIES } from '../lib/series';
+  import { wallet } from '../lib/store.svelte';
+
+  const now = currentYM();
+  let months = $state(12);
+  let fromOffset = $state(0);
+  let selected = $state<string | null>(null);
+
+  const from = $derived(addMonths(now, fromOffset));
+  const data = $derived(projection(wallet.state, from, months));
+  const sel = $derived(data.find((d) => d.ym === selected) ?? null);
+  const selEntries = $derived(sel ? installmentsInMonth(wallet.state.plans, sel.ym) : []);
+
+  const first = $derived(data[0]);
+  const last = $derived(data.at(-1));
+  const peak = $derived(data.reduce((a, b) => (b.cuotas + b.loans > a.cuotas + a.loans ? b : a), data[0]));
+  const ending = $derived(endingPlans(wallet.state.plans, from, months));
+
+  /** Cada fin de plan baja los gastos del mes siguiente. */
+  const drops = $derived(
+    ending.map((e) => ({
+      month: addMonths(e.last, 1),
+      plan: e.plan,
+      amount: e.plan.installmentAmount,
+    })),
+  );
+
+  const headline = $derived.by(() => {
+    if (!first || !last) return '';
+    const top = peak.cuotas + peak.loans;
+    const b = last.cuotas + last.loans;
+    if (top === 0) return 'No tenés cuotas ni préstamos en este período.';
+    if (b < top) return `Tus cuotas llegan a ${fmt(top)} por mes en ${monthName(peak.ym)} y bajan a ${fmt(b)} en ${monthName(last.ym)}.`;
+    return `Pagás ${fmt(top)} por mes en cuotas y préstamos hasta ${monthName(last.ym)} o más.`;
+  });
+</script>
+
+<div class="top">
+  <div>
+    <h1>Proyección</h1>
+    <p class="muted lead">{headline}</p>
+  </div>
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Período">
+      {#each [6, 12, 24] as m}
+        <button aria-pressed={months === m} onclick={() => (months = m)}>{m} meses</button>
+      {/each}
+    </div>
+    <div class="seg" role="group" aria-label="Desde">
+      <button aria-pressed={fromOffset === -3} onclick={() => (fromOffset = -3)}>Desde 3 meses atrás</button>
+      <button aria-pressed={fromOffset === 0} onclick={() => (fromOffset = 0)}>Desde hoy</button>
+    </div>
+  </div>
+</div>
+
+<section class="card chart">
+  <ul class="legend small">
+    {#each SERIES as s}<li><span class="dot" style:background={s.color}></span>{s.label}</li>{/each}
+    <li><span class="dot line"></span>Ingresos</li>
+  </ul>
+  <StackedChart {data} height={340} bind:selected current={now} />
+
+  <div class="detail">
+    {#if sel}
+      <div class="d-head">
+        <h2>{monthName(sel.ym)}</h2>
+        <p class="num" class:neg={sel.balance < 0}>Balance {fmt(sel.balance)}</p>
+      </div>
+      <dl class="break">
+        <div><dt>Ingresos</dt><dd class="num inc">{fmt(sel.income)}</dd></div>
+        {#each SERIES as s}
+          <div><dt><span class="dot" style:background={s.color}></span>{s.label}</dt><dd class="num">{fmt(sel[s.key])}</dd></div>
+        {/each}
+      </dl>
+      {#if selEntries.length}
+        <ul class="entries small">
+          {#each selEntries as e (e.plan.id)}
+            <li>
+              <span>{e.plan.description} <span class="muted">· {e.number}/{e.plan.installments}{e.number === e.plan.installments ? ' (última)' : ''}</span></span>
+              <span class="num">{fmt(e.amount)}</span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    {:else}
+      <p class="muted small">Tocá una barra para ver el detalle del mes. Con el teclado, usá las flechas.</p>
+    {/if}
+  </div>
+</section>
+
+<div class="grid">
+  <section class="card">
+    <h2>Cuándo bajan tus gastos</h2>
+    {#if drops.length}
+      <ol class="drops">
+        {#each drops as d (d.plan.id)}
+          <li>
+            <span class="when">{monthShort(d.month)}</span>
+            <span class="what"><span>Terminás <b>{d.plan.description}</b></span><span class="small muted">{d.plan.type === 'prestamo' ? 'Préstamo' : 'Cuotas'} · última en {monthName(addMonths(d.month, -1))}</span></span>
+            <span class="num down">−{fmt(d.amount)}</span>
+          </li>
+        {/each}
+      </ol>
+    {:else}
+      <p class="muted">Ningún plan termina en este período.</p>
+    {/if}
+  </section>
+
+  <section class="card">
+    <h2>Mes a mes</h2>
+    {#if peak && peak.cuotas + peak.loans > 0}
+      <p class="small muted">El mes más cargado de cuotas es {monthName(peak.ym)}, con {fmt(peak.cuotas + peak.loans)}.</p>
+    {/if}
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Mes</th><th>Ingresos</th><th>Gastos</th><th>Cuotas</th><th>Balance</th></tr></thead>
+        <tbody>
+          {#each data as d (d.ym)}
+            <tr class:now={d.ym === now} class:sel={d.ym === selected} onclick={() => (selected = d.ym)}>
+              <td>{monthShort(d.ym)}</td>
+              <td class="num">{fmt(d.income)}</td>
+              <td class="num">{fmt(d.expenses)}</td>
+              <td class="num">{fmt(d.cuotas + d.loans)}</td>
+              <td class="num" class:neg={d.balance < 0}>{fmt(d.balance)}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted note">Los meses futuros incluyen ingresos y gastos fijos, cuotas y préstamos. Los gastos variables cuentan solo si ya los cargaste.</p>
+  </section>
+</div>
+
+<style>
+  .top { display: grid; gap: 14px; margin: 8px 0 16px; }
+  @media (min-width: 1000px) { .top { grid-template-columns: minmax(0, 1fr) auto; align-items: end; } }
+  .lead { margin-top: 6px; font-size: 17px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+  .controls .seg { flex: 1 1 260px; }
+  .controls .seg button { padding: 0 14px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; padding: 0; margin: 0 0 10px; color: var(--muted); }
+  .legend li { display: inline-flex; align-items: center; gap: 6px; }
+  .dot.line { height: 3px; width: 14px; border-radius: 2px; background: var(--s-income); }
+  .detail { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); min-height: 64px; }
+  .d-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+  .d-head h2 { text-transform: capitalize; }
+  .d-head p { font-weight: 700; }
+  .break { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 0; }
+  .break div { background: var(--field); border-radius: var(--radius-s); padding: 8px 10px; }
+  .break dt { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .break dd { margin: 0; font-weight: 700; }
+  .entries { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; }
+  .entries li { display: flex; justify-content: space-between; gap: 12px; }
+  .inc { color: var(--income); }
+  .neg { color: var(--negative); }
+
+  .grid { display: grid; gap: 16px; margin-top: 16px; }
+  @media (min-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; } }
+  .grid h2 { margin-bottom: 12px; }
+  .drops { list-style: none; padding: 0; margin: 0; display: grid; }
+  .drops li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; }
+  .drops li + li { border-top: 1px solid var(--line); }
+  .when { font-family: var(--font-display); font-weight: 800; font-size: 16px; text-transform: capitalize; }
+  .what { display: grid; }
+  .down { color: var(--income); font-weight: 700; }
+  .scroll { overflow-x: auto; margin: 0 -4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 460px; }
+  th, td { padding: 9px 8px; text-align: right; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; text-transform: capitalize; }
+  th { font-weight: 600; color: var(--muted); font-size: 13px; }
+  tbody tr { cursor: pointer; }
+  tr.now td:first-child { font-weight: 800; }
+  tr.sel td { background: var(--cobalt-soft); }
+  .note { margin-top: 10px; }
+</style>
