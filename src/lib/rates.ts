@@ -1,0 +1,77 @@
+import type { Currency, Rate, Rates } from './types';
+
+/** Fuentes públicas, gratuitas y sin clave. */
+export const SOURCES = {
+  USD: {
+    url: 'https://dolarapi.com/v1/dolares/blue',
+    name: 'DolarApi (dólar blue)',
+    check: 'https://dolarhoy.com/cotizaciondolarblue',
+    checkName: 'DolarHoy',
+  },
+  UVA: {
+    url: 'https://api.argentinadatos.com/v1/finanzas/indices/uva',
+    name: 'ArgentinaDatos (UVA del BCRA)',
+    check: 'https://www.bcra.gob.ar/PublicacionesEstadisticas/Principales_variables.asp',
+    checkName: 'BCRA',
+  },
+} as const;
+
+async function getJSON(url: string, ms = 10000): Promise<unknown> {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: 'application/json' } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/** Dólar blue: { compra, venta, fechaActualizacion }. Usamos el de venta. */
+export async function fetchBlue(): Promise<Rate> {
+  const d = (await getJSON(SOURCES.USD.url)) as { compra?: number; venta?: number; fechaActualizacion?: string };
+  const venta = Number(d?.venta);
+  if (!isFinite(venta) || venta <= 0) throw new Error('Respuesta inesperada');
+  return {
+    value: venta,
+    buy: Number(d.compra) || undefined,
+    date: d.fechaActualizacion || new Date().toISOString(),
+    source: 'auto',
+    fetchedAt: new Date().toISOString(),
+  };
+}
+
+/** UVA: lista diaria [{ fecha, valor }]. Tomamos la de hoy o la última disponible. */
+export async function fetchUva(): Promise<Rate> {
+  const list = (await getJSON(SOURCES.UVA.url, 15000)) as { fecha: string; valor: number }[];
+  if (!Array.isArray(list) || !list.length) throw new Error('Respuesta inesperada');
+  const today = new Date().toISOString().slice(0, 10);
+  const valid = list.filter((x) => x && typeof x.valor === 'number' && x.fecha <= today);
+  const last = (valid.length ? valid : list).reduce((a, b) => (b.fecha > a.fecha ? b : a));
+  return { value: last.valor, date: last.fecha, source: 'auto', fetchedAt: new Date().toISOString() };
+}
+
+/** Pesos por unidad: la cotización fijada del movimiento o, si no hay, la del día. */
+export function unitRate(currency: Currency | undefined, fx: number | undefined, rates: Rates): number {
+  if (!currency || currency === 'ARS') return 1;
+  if (fx && fx > 0) return fx;
+  return rates[currency]?.value ?? 0;
+}
+
+export function toARS(amount: number, currency: Currency | undefined, fx: number | undefined, rates: Rates): number {
+  return amount * unitRate(currency, fx, rates);
+}
+
+/** ¿Hay montos en esta moneda que dependen de la cotización del día y no la tenemos? */
+export function missingRate(currency: Currency | undefined, fx: number | undefined, rates: Rates): boolean {
+  return !!currency && currency !== 'ARS' && !(fx && fx > 0) && !rates[currency]?.value;
+}
+
+/** ¿Conviene volver a pedir la cotización? Dólar: cada 3 h. UVA (cambia una vez por día): cada 12 h. */
+export function isStale(r: Rate | undefined, currency: 'USD' | 'UVA'): boolean {
+  if (!r) return true;
+  const t = Date.parse(r.fetchedAt ?? r.date);
+  const hours = currency === 'USD' ? 3 : 12;
+  return !isFinite(t) || Date.now() - t > hours * 3600 * 1000;
+}

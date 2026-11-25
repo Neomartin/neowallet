@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import RatesBar from './RatesBar.svelte';
   import { normalize, wallet } from '../lib/store.svelte';
   import { toasts } from '../lib/toast.svelte';
   import { todayISO } from '../lib/dates';
@@ -81,6 +82,12 @@
 <h1 class="title">Ajustes</h1>
 
 <div class="grid">
+  <section class="card">
+    <h2>Cotizaciones</h2>
+    <p class="muted">El dólar blue se toma de DolarApi y la UVA de ArgentinaDatos (datos del BCRA). Se actualizan solas al abrir la app; tocá una para actualizarla o cargarla a mano.</p>
+    <RatesBar />
+  </section>
+
   <section class="card">
     <h2>Categorías</h2>
     <div class="seg" role="group" aria-label="Tipo de categoría">

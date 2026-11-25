@@ -1,6 +1,8 @@
 <script lang="ts">
   import StackedChart from './StackedChart.svelte';
   import PlanCard from './PlanCard.svelte';
+  import Amount from './Amount.svelte';
+  import RatesBar from './RatesBar.svelte';
   import { endingPlans, movementInMonth, planProgress, projection, summarize } from '../lib/calc';
   import { currentYM, dayLabel, monthName, monthOnly } from '../lib/dates';
   import { fmt } from '../lib/format';
@@ -60,6 +62,8 @@
   </dl>
 </section>
 
+<div class="ratesline"><RatesBar /></div>
+
 <div class="grid">
   <section class="card chart-card">
     <div class="head">
@@ -117,7 +121,7 @@
           <li>
             <button class="row" onclick={() => router.go('nuevo', { mov: m.id })}>
               <span class="r-main"><b>{m.description || m.category}</b><span class="small muted">{m.category} · {dayLabel(m.date)}</span></span>
-              <span class="num amt" class:inc={m.kind === 'income'}>{m.kind === 'income' ? '+' : '−'}{fmt(m.amount)}</span>
+              <Amount amount={m.amount} currency={m.currency} fx={m.fx} sign={m.kind === 'income' ? '+' : '−'} income={m.kind === 'income'} />
             </button>
           </li>
         {/each}
@@ -151,6 +155,7 @@
   .figures dt { font-size: 13px; opacity: 0.85; }
   .figures dd { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: clamp(15px, 3.4vw, 20px); }
 
+  .ratesline { margin-top: 16px; }
   .grid { display: grid; gap: 16px; margin-top: 16px; }
   @media (min-width: 900px) {
     .grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }
@@ -171,8 +176,6 @@
   }
   .row:hover { background: var(--field); }
   .r-main { display: grid; }
-  .amt { font-weight: 700; }
-  .amt.inc { color: var(--income); }
   @media (max-width: 420px) {
     .figures { grid-template-columns: 1fr 1fr; }
     .figures div:last-child { grid-column: span 2; }

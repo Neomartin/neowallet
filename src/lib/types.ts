@@ -3,15 +3,42 @@ export type YM = string;
 
 export type Kind = 'income' | 'expense';
 
+/** Moneda en la que está expresado un monto. UVA solo para préstamos. */
+export type Currency = 'ARS' | 'USD' | 'UVA';
+
+/** Cotización de una unidad (1 USD o 1 UVA) en pesos. */
+export interface Rate {
+  value: number;
+  /** Para el dólar: precio de compra (el de venta va en value). */
+  buy?: number;
+  /** Fecha y hora de la cotización (ISO). */
+  date: string;
+  source: 'auto' | 'manual';
+  /** Cuándo la obtuvimos (ISO). */
+  fetchedAt?: string;
+}
+
+export interface Rates {
+  USD?: Rate;
+  UVA?: Rate;
+}
+
 /** Ingreso o gasto simple. Puede ser único o fijo (se repite todos los meses). */
 export interface Movement {
   id: string;
   kind: Kind;
   description: string;
+  /** Monto en la moneda del movimiento. */
   amount: number;
+  /** Moneda del monto. Sin valor = pesos. */
+  currency?: Currency;
+  /** Cotización fijada a mano. Sin valor = se usa la del día. */
+  fx?: number;
   category: string;
   /** Fecha "YYYY-MM-DD". Para fijos, marca el primer mes. */
   date: string;
+  /** Mes en que se paga (p. ej. el resumen de la tarjeta del mes siguiente). Sin valor = el mes de la fecha. */
+  billMonth?: YM;
   recurring: boolean;
   /** Último mes (inclusive) de un fijo. Vacío = sin fin. */
   endMonth?: YM;
@@ -26,11 +53,15 @@ export interface Plan {
   type: PlanType;
   description: string;
   category: string;
-  /** Monto financiado: total de la compra o capital del préstamo. */
+  /** Monto financiado (en la moneda del plan): total de la compra o capital del préstamo. */
   principal: number;
   installments: number;
-  /** Valor de cada cuota (ya calculado o cargado a mano). */
+  /** Valor de cada cuota en la moneda del plan (ya calculado o cargado a mano). */
   installmentAmount: number;
+  /** Moneda del plan. Sin valor = pesos. */
+  currency?: Currency;
+  /** Cotización fijada a mano. Sin valor = se usa la del día. */
+  fx?: number;
   /** Tasa nominal anual en %, solo préstamos con sistema francés. */
   rate?: number;
   /** Mes en que se paga la primera cuota. */
@@ -50,6 +81,7 @@ export interface WalletState {
   movements: Movement[];
   plans: Plan[];
   categories: Categories;
+  rates: Rates;
   /** true mientras se muestran los datos de ejemplo. */
   sample: boolean;
 }
@@ -70,6 +102,9 @@ export interface MonthSummary {
 export interface InstallmentEntry {
   plan: Plan;
   number: number;
+  /** Monto en pesos. */
   amount: number;
+  /** Monto en la moneda del plan. */
+  original: number;
   ym: YM;
 }

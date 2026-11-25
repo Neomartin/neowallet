@@ -1,6 +1,8 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import { installmentsInMonth, movementInMonth, summarize } from '../lib/calc';
+  import Amount from './Amount.svelte';
+  import RatesBar from './RatesBar.svelte';
+  import { installmentsInMonth, movementARS, movementInMonth, summarize } from '../lib/calc';
   import { addMonths, currentYM, dayLabel, monthName } from '../lib/dates';
   import { fmt } from '../lib/format';
   import { router } from '../lib/router.svelte';
@@ -21,12 +23,12 @@
   const fixed = $derived(
     inMonth
       .filter((m) => m.recurring && (filter === 'all' || m.kind === filter) && matches(m.description, m.category))
-      .sort((a, b) => (a.kind === b.kind ? b.amount - a.amount : a.kind === 'income' ? -1 : 1)),
+      .sort((a, b) => (a.kind === b.kind ? movementARS(b, wallet.state.rates) - movementARS(a, wallet.state.rates) : a.kind === 'income' ? -1 : 1)),
   );
   const cuotas = $derived(
     filter === 'income'
       ? []
-      : installmentsInMonth(wallet.state.plans, ym).filter((e) => matches(e.plan.description, e.plan.category)),
+      : installmentsInMonth(wallet.state.plans, ym, wallet.state.rates).filter((e) => matches(e.plan.description, e.plan.category)),
   );
   const byDay = $derived.by(() => {
     const list = inMonth
@@ -43,6 +45,9 @@
   const sum = $derived(summarize(wallet.state, ym));
   const allCats = $derived([...wallet.state.categories.expense, ...wallet.state.categories.income]);
   const nothing = $derived(!fixed.length && !cuotas.length && !byDay.length);
+  const usesForeign = $derived(
+    wallet.state.movements.some((m) => m.currency) || wallet.state.plans.some((p) => p.currency),
+  );
 
   function remove(m: Movement) {
     const removed = wallet.removeMovement(m.id);
@@ -64,6 +69,8 @@
   <div><dt>Gastos</dt><dd class="num">{fmt(sum.expenses)}</dd></div>
   <div><dt>Balance</dt><dd class="num" class:neg={sum.balance < 0}>{fmt(sum.balance)}</dd></div>
 </dl>
+
+{#if usesForeign}<div class="ratesline"><RatesBar /></div>{/if}
 
 <div class="filters">
   <div class="seg" role="group" aria-label="Tipo">
@@ -93,7 +100,7 @@
         <li>
           <button class="row" onclick={() => router.go('nuevo', { mov: m.id })}>
             <span class="r-main"><b>{m.description || m.category}</b><span class="small muted">{m.category} · todos los meses</span></span>
-            <span class="num amt" class:inc={m.kind === 'income'}>{m.kind === 'income' ? '+' : '−'}{fmt(m.amount)}</span>
+            <Amount amount={m.amount} currency={m.currency} fx={m.fx} sign={m.kind === 'income' ? '+' : '−'} income={m.kind === 'income'} />
           </button>
           <button class="icon-btn" aria-label="Borrar" onclick={() => remove(m)}><Icon name="trash" size={18} /></button>
         </li>
@@ -113,7 +120,7 @@
               <b>{e.plan.description}</b>
               <span class="small muted">{e.plan.type === 'prestamo' ? 'Préstamo' : e.plan.category} · cuota {e.number} de {e.plan.installments}</span>
             </span>
-            <span class="num amt">−{fmt(e.amount)}</span>
+            <Amount amount={e.original} currency={e.plan.currency} fx={e.plan.fx} sign="−" />
           </button>
           <span class="tag" style:background={e.plan.type === 'prestamo' ? 'var(--s-loans)' : 'var(--s-cuotas)'}></span>
         </li>
@@ -130,7 +137,7 @@
         <li>
           <button class="row" onclick={() => router.go('nuevo', { mov: m.id })}>
             <span class="r-main"><b>{m.description || m.category}</b><span class="small muted">{m.category}</span></span>
-            <span class="num amt" class:inc={m.kind === 'income'}>{m.kind === 'income' ? '+' : '−'}{fmt(m.amount)}</span>
+            <Amount amount={m.amount} currency={m.currency} fx={m.fx} sign={m.kind === 'income' ? '+' : '−'} income={m.kind === 'income'} />
           </button>
           <button class="icon-btn" aria-label="Borrar" onclick={() => remove(m)}><Icon name="trash" size={18} /></button>
         </li>
@@ -149,6 +156,7 @@
   .totals dd { margin: 0; font-family: var(--font-display); font-size: clamp(16px, 3.5vw, 22px); font-weight: 700; }
   .inc { color: var(--income); }
   .neg { color: var(--negative); }
+  .ratesline { margin-bottom: 16px; }
   .filters { display: grid; gap: 10px; margin-bottom: 18px; }
   @media (min-width: 720px) { .filters { grid-template-columns: auto minmax(0, 220px) minmax(0, 1fr); align-items: center; } }
   section { margin-bottom: 18px; }
@@ -163,6 +171,5 @@
   }
   .row:hover { background: var(--field); }
   .r-main { display: grid; }
-  .amt { font-weight: 700; }
   .tag { width: 6px; height: 28px; border-radius: 3px; margin: 0 19px; flex: none; }
 </style>

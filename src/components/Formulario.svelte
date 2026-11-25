@@ -1,8 +1,11 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import RatesBar from './RatesBar.svelte';
+  import type { Currency } from '../lib/types';
+  import { unitRate } from '../lib/rates';
   import { amortization, fixedInstallment, frenchInstallment } from '../lib/calc';
   import { addMonths, monthName, monthShort, todayISO, ymOf } from '../lib/dates';
-  import { fmt, fmtCents } from '../lib/format';
+  import { fmt, fmtCents, fmtCur, fmtRate } from '../lib/format';
   import { router } from '../lib/router.svelte';
   import { wallet } from '../lib/store.svelte';
   import { toasts } from '../lib/toast.svelte';
@@ -27,7 +30,16 @@
   let date = $state(editMov?.date ?? editPlan?.date ?? todayISO());
   let note = $state(editMov?.note ?? editPlan?.note ?? '');
 
+  // moneda y cotización
+  let currency = $state<Currency>(editMov?.currency ?? editPlan?.currency ?? 'ARS');
+  let fxMode = $state<'live' | 'fixed'>((editMov?.fx ?? editPlan?.fx) ? 'fixed' : 'live');
+  let fx = $state<number | null>(editMov?.fx ?? editPlan?.fx ?? null);
+
   // simple
+  let payChoice = $state<'same' | 'next' | 'custom'>(
+    editMov ? (editMov.billMonth && editMov.billMonth !== ymOf(editMov.date) ? 'custom' : 'same') : 'same',
+  );
+  let customPay = $state(editMov?.billMonth ?? addMonths(ymOf(todayISO()), 1));
   let amount = $state<number | null>(editMov?.amount ?? null);
   let recurring = $state(editMov?.recurring ?? false);
   let endMonth = $state(editMov?.endMonth ?? '');
@@ -56,6 +68,30 @@
   }
 
   const QUICK_N = [3, 6, 9, 12, 18, 24];
+  const CUR_LABEL: Record<Currency, string> = { ARS: 'Pesos', USD: 'Dólares', UVA: 'UVA' };
+
+  const currencies = $derived<Currency[]>(type === 'prestamo' ? ['ARS', 'USD', 'UVA'] : ['ARS', 'USD']);
+  const foreign = $derived(currency !== 'ARS');
+  /** Pesos por unidad para mostrar equivalentes. */
+  const perUnit = $derived(unitRate(currency, fxMode === 'fixed' ? (fx ?? undefined) : undefined, wallet.state.rates));
+  const billMonth = $derived(
+    payChoice === 'same' ? ymOf(date) : payChoice === 'next' ? addMonths(ymOf(date), 1) : customPay,
+  );
+  const unitWord = $derived(currency === 'USD' ? 'dólar' : 'UVA');
+
+  // Préstamo UVA: el banco suele informar el monto en pesos; lo pasamos a UVAs con la cotización.
+  let uvaPesos = $state<number | null>(null);
+  function pesosToUva() {
+    const r = wallet.state.rates.UVA?.value;
+    if (uvaPesos && r) principal = Math.round((uvaPesos / r) * 100) / 100;
+  }
+
+  function setCurrency(c: Currency) {
+    currency = c;
+    // Los consumos en dólares con tarjeta suelen pagarse en el resumen del mes siguiente.
+    if (!editing && c === 'USD' && payChoice === 'same') payChoice = 'next';
+    if (!editing && c === 'ARS' && payChoice === 'next') payChoice = 'same';
+  }
 
   const isPlan = $derived(type === 'cuotas' || type === 'prestamo');
   const cats = $derived(type === 'income' ? wallet.state.categories.income : wallet.state.categories.expense);
@@ -81,8 +117,8 @@
 
   const valid = $derived(
     type === 'expense' || type === 'income'
-      ? (amount ?? 0) > 0 && !!category
-      : nInt >= 1 && planCuota > 0 && !!category && /^\d{4}-\d{2}$/.test(firstMonth) &&
+      ? (amount ?? 0) > 0 && !!category && (fxMode === 'live' || !foreign || (fx ?? 0) > 0)
+      : (fxMode === 'live' || !foreign || (fx ?? 0) > 0) && nInt >= 1 && planCuota > 0 && !!category && /^\d{4}-\d{2}$/.test(firstMonth) &&
         (type === 'cuotas' || (principal ?? 0) > 0),
   );
 
@@ -97,6 +133,7 @@
     if (editing) return;
     const prev = type;
     type = t;
+    if (t !== 'prestamo' && currency === 'UVA') currency = 'ARS';
     if (t === 'prestamo' && n === 6) n = 12;
     if (t === 'prestamo' && cats.includes('Préstamos')) category = 'Préstamos';
     else if (prev === 'prestamo' && category === 'Préstamos') category = cats[0] ?? '';
@@ -112,6 +149,9 @@
         kind: type,
         description: desc,
         amount: amount ?? 0,
+        currency: foreign ? currency : undefined,
+        fx: foreign && fxMode === 'fixed' ? (fx ?? undefined) : undefined,
+        billMonth: billMonth !== ymOf(date) ? billMonth : undefined,
         category,
         date,
         recurring,
@@ -131,13 +171,15 @@
         installments: nInt,
         installmentAmount: Math.round(planCuota * 100) / 100,
         rate: type === 'prestamo' ? (rate ?? 0) : undefined,
+        currency: foreign ? currency : undefined,
+        fx: foreign && fxMode === 'fixed' ? (fx ?? undefined) : undefined,
         firstMonth,
         date,
         note: note.trim() || undefined,
       };
       if (editPlan) wallet.updatePlan(editPlan.id, data);
       else wallet.addPlan(data);
-      toasts.show(editPlan ? 'Cambios guardados' : `${nInt} cuotas de ${fmt(planCuota)} guardadas`);
+      toasts.show(editPlan ? 'Cambios guardados' : `${nInt} cuotas de ${fmtCur(planCuota, currency)} guardadas`);
       router.go('cuotas');
     }
   }
@@ -172,9 +214,17 @@
 
   <form class="layout" onsubmit={save}>
     <div class="fields card">
+      <div class="field">
+        <span>Moneda</span>
+        <div class="seg" role="group" aria-label="Moneda">
+          {#each currencies as c}
+            <button type="button" aria-pressed={currency === c} onclick={() => setCurrency(c)}>{CUR_LABEL[c]}</button>
+          {/each}
+        </div>
+      </div>
       {#if type === 'expense' || type === 'income'}
         <label class="field">
-          <span>Monto</span>
+          <span>Monto{foreign ? ' en dólares' : ''}</span>
           <input class="input big" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" bind:value={amount} required />
         </label>
       {:else if type === 'cuotas'}
@@ -184,20 +234,32 @@
         </div>
         {#if mode === 'total'}
           <label class="field">
-            <span>Total de la compra</span>
+            <span>Total de la compra{foreign ? ' en dólares' : ''}</span>
             <input class="input big" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" bind:value={total} />
           </label>
         {:else}
           <label class="field">
-            <span>Valor de cada cuota</span>
+            <span>Valor de cada cuota{foreign ? ' en dólares' : ''}</span>
             <input class="input big" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" bind:value={cuotaInput} />
           </label>
         {/if}
       {:else}
         <label class="field">
-          <span>Monto del préstamo</span>
+          <span>Monto del préstamo{currency === 'USD' ? ' en dólares' : currency === 'UVA' ? ' en UVAs' : ''}</span>
           <input class="input big" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" bind:value={principal} />
         </label>
+        {#if currency === 'UVA'}
+          <div class="convert">
+            <label class="field">
+              <span>¿Lo tenés en pesos? Lo paso a UVAs</span>
+              <input class="input" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Monto en pesos" bind:value={uvaPesos} />
+            </label>
+            <button type="button" class="btn ghost" disabled={!uvaPesos || !wallet.state.rates.UVA} onclick={pesosToUva}>Convertir</button>
+          </div>
+          {#if !wallet.state.rates.UVA}
+            <p class="small muted">Para convertir hace falta el valor de la UVA: cargalo más abajo, en Cotización.</p>
+          {/if}
+        {/if}
       {/if}
 
       {#if isPlan}
@@ -221,7 +283,7 @@
           </label>
           {#if knowCuota}
             <label class="field">
-              <span>Valor de cada cuota</span>
+              <span>Valor de cada cuota{currency === 'USD' ? ' en dólares' : currency === 'UVA' ? ' en UVAs' : ''}</span>
               <input class="input" type="number" inputmode="decimal" min="0" step="0.01" bind:value={cuotaInput} />
             </label>
           {:else}
@@ -231,6 +293,23 @@
             </label>
           {/if}
         {/if}
+      {/if}
+
+      {#if foreign}
+        <div class="field fxbox">
+          <span>Cotización para pasar a pesos</span>
+          <RatesBar only={currency === 'UVA' ? 'UVA' : 'USD'} />
+          <div class="seg" role="group" aria-label="Qué cotización usar">
+            <button type="button" aria-pressed={fxMode === 'live'} onclick={() => (fxMode = 'live')}>La del día</button>
+            <button type="button" aria-pressed={fxMode === 'fixed'} onclick={() => { fxMode = 'fixed'; fx = fx ?? wallet.state.rates[currency as 'USD' | 'UVA']?.value ?? null; }}>Fijar una</button>
+          </div>
+          {#if fxMode === 'fixed'}
+            <input class="input" type="number" inputmode="decimal" min="0" step="0.01" placeholder={`Pesos por ${unitWord}`} bind:value={fx} aria-label={`Pesos por ${unitWord}`} />
+            <p class="small muted">Este {isPlan ? 'plan' : 'movimiento'} usa siempre este valor, aunque cambie la cotización.</p>
+          {:else}
+            <p class="small muted">Se recalcula cada vez que se actualiza la cotización.</p>
+          {/if}
+        </div>
       {/if}
 
       <label class="field">
@@ -252,6 +331,17 @@
       </div>
 
       {#if type === 'expense' || type === 'income'}
+        <div class="field">
+          <span>{type === 'income' ? 'Se cobra' : 'Se paga'}</span>
+          <div class="seg" role="group" aria-label="Mes de pago">
+            <button type="button" aria-pressed={payChoice === 'same'} onclick={() => (payChoice = 'same')}>Mismo mes</button>
+            <button type="button" aria-pressed={payChoice === 'next'} onclick={() => (payChoice = 'next')}>Mes siguiente</button>
+            <button type="button" aria-pressed={payChoice === 'custom'} onclick={() => { customPay = billMonth; payChoice = 'custom'; }}>Elegir</button>
+          </div>
+          {#if payChoice === 'custom'}
+            <input class="input" type="month" bind:value={customPay} aria-label="Mes de pago" />
+          {/if}
+        </div>
         <label class="check">
           <input type="checkbox" bind:checked={recurring} />
           <span>Se repite todos los meses{type === 'expense' ? ' (alquiler, servicios, suscripciones)' : ' (sueldo)'}</span>
@@ -259,7 +349,7 @@
         {#if recurring}
           <label class="field">
             <span>Hasta (opcional)</span>
-            <input class="input" type="month" bind:value={endMonth} min={ymOf(date)} />
+            <input class="input" type="month" bind:value={endMonth} min={billMonth} />
           </label>
         {/if}
       {/if}
@@ -288,13 +378,16 @@
       {#if isPlan}
         <div class="result" style:--c={type === 'prestamo' ? 'var(--s-loans)' : 'var(--s-cuotas)'}>
           <p class="small">{nInt || 0} cuotas de</p>
-          <p class="cuota num">{planCuota > 0 ? fmtCents(planCuota) : '$ 0'}</p>
+          <p class="cuota num">{planCuota > 0 ? (foreign ? fmtCur(planCuota, currency) : fmtCents(planCuota)) : fmtCur(0, currency)}</p>
+          {#if foreign}
+            <p class="small">{perUnit > 0 ? `≈ ${fmt(planCuota * perUnit)} por mes con ${currency === 'UVA' ? 'la UVA' : 'el dólar'} a ${fmtRate(perUnit)}` : 'Falta la cotización para pasar a pesos'}</p>
+          {/if}
           <dl>
             {#if type === 'prestamo'}
-              <div><dt>Total a devolver</dt><dd class="num">{fmt(loanTotal)}</dd></div>
-              <div><dt>Intereses</dt><dd class="num">{fmt(loanInterest)}</dd></div>
+              <div><dt>Total a devolver</dt><dd class="num">{fmtCur(loanTotal, currency)}</dd></div>
+              <div><dt>Intereses</dt><dd class="num">{fmtCur(loanInterest, currency)}</dd></div>
             {:else}
-              <div><dt>Total</dt><dd class="num">{fmt(cuotasTotal)}</dd></div>
+              <div><dt>Total</dt><dd class="num">{fmtCur(cuotasTotal, currency)}</dd></div>
             {/if}
             <div><dt>Desde</dt><dd>{monthName(firstMonth)}</dd></div>
             <div><dt>Hasta</dt><dd>{monthName(lastMonth)}</dd></div>
@@ -321,7 +414,7 @@
                   {#each schedule as r}
                     <tr>
                       <td>{r.number}</td><td>{monthShort(addMonths(firstMonth, r.number - 1))}</td>
-                      <td class="num">{fmt(r.interest)}</td><td class="num">{fmt(r.capital)}</td><td class="num">{fmt(r.balance)}</td>
+                      <td class="num">{fmtCur(r.interest, currency)}</td><td class="num">{fmtCur(r.capital, currency)}</td><td class="num">{fmtCur(r.balance, currency)}</td>
                     </tr>
                   {/each}
                 </tbody>
@@ -332,12 +425,15 @@
       {:else}
         <div class="result simple" class:inc={type === 'income'}>
           <p class="small">{type === 'income' ? 'Ingreso' : 'Gasto'}{recurring ? ' mensual' : ''}</p>
-          <p class="cuota num">{type === 'income' ? '+' : '−'}{fmt(amount ?? 0)}</p>
+          <p class="cuota num">{type === 'income' ? '+' : '−'}{fmtCur(amount ?? 0, currency)}</p>
+          {#if foreign}
+            <p class="small">{perUnit > 0 ? `≈ ${fmt((amount ?? 0) * perUnit)} con el dólar a ${fmtRate(perUnit)}` : 'Falta la cotización para pasar a pesos'}</p>
+          {/if}
           <p class="small">
             {#if recurring}
-              Desde {monthName(ymOf(date))}{endMonth ? ` hasta ${monthName(endMonth)}` : ', sin fecha de fin'}.
+              Desde {monthName(billMonth)}{endMonth ? ` hasta ${monthName(endMonth)}` : ', sin fecha de fin'}.
             {:else}
-              Cuenta en {monthName(ymOf(date))}.
+              Cuenta en {monthName(billMonth)}.
             {/if}
           </p>
         </div>
@@ -373,6 +469,9 @@
   }
   .chip[aria-pressed='true'] { background: var(--cobalt); color: #fff; }
   .chip-input { width: 92px; flex: none; }
+  .fxbox { padding: 14px; border-radius: var(--radius-m); border: 1.5px solid var(--line); gap: 10px; }
+  .convert { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+  .convert .field { flex: 1 1 200px; }
   .check { display: flex; gap: 12px; align-items: center; min-height: 44px; cursor: pointer; }
   .check input { width: 22px; height: 22px; accent-color: var(--cobalt); flex: none; }
 

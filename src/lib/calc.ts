@@ -1,5 +1,6 @@
 import { addMonths, diffMonths, monthRange, ymOf } from './dates';
-import type { InstallmentEntry, Movement, MonthSummary, Plan, WalletState, YM } from './types';
+import { toARS } from './rates';
+import type { InstallmentEntry, Movement, MonthSummary, Plan, Rates, WalletState, YM } from './types';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -51,11 +52,18 @@ export function installmentNumber(p: Plan, ym: YM): number {
   return idx >= 0 && idx < p.installments ? idx + 1 : 0;
 }
 
-export function installmentsInMonth(plans: Plan[], ym: YM): InstallmentEntry[] {
+export function installmentsInMonth(plans: Plan[], ym: YM, rates: Rates): InstallmentEntry[] {
   const out: InstallmentEntry[] = [];
   for (const plan of plans) {
     const number = installmentNumber(plan, ym);
-    if (number) out.push({ plan, number, amount: plan.installmentAmount, ym });
+    if (number)
+      out.push({
+        plan,
+        number,
+        original: plan.installmentAmount,
+        amount: toARS(plan.installmentAmount, plan.currency, plan.fx, rates),
+        ym,
+      });
   }
   return out;
 }
@@ -77,9 +85,19 @@ export function planProgress(p: Plan, now: YM) {
   };
 }
 
+/** Mes en que se paga un movimiento (o el primero, si es fijo). */
+export function billingMonth(m: Movement): YM {
+  return m.billMonth || ymOf(m.date);
+}
+
+/** Monto de un movimiento en pesos. */
+export function movementARS(m: Movement, rates: Rates): number {
+  return toARS(m.amount, m.currency, m.fx, rates);
+}
+
 /** ¿El movimiento aplica en ese mes? */
 export function movementInMonth(m: Movement, ym: YM): boolean {
-  const start = ymOf(m.date);
+  const start = billingMonth(m);
   if (!m.recurring) return start === ym;
   if (diffMonths(start, ym) < 0) return false;
   return !m.endMonth || diffMonths(ym, m.endMonth) >= 0;
@@ -89,11 +107,12 @@ export function summarize(state: WalletState, ym: YM): MonthSummary {
   let income = 0, fixed = 0, variable = 0, cuotas = 0, loans = 0;
   for (const m of state.movements) {
     if (!movementInMonth(m, ym)) continue;
-    if (m.kind === 'income') income += m.amount;
-    else if (m.recurring) fixed += m.amount;
-    else variable += m.amount;
+    const v = movementARS(m, state.rates);
+    if (m.kind === 'income') income += v;
+    else if (m.recurring) fixed += v;
+    else variable += v;
   }
-  for (const e of installmentsInMonth(state.plans, ym)) {
+  for (const e of installmentsInMonth(state.plans, ym, state.rates)) {
     if (e.plan.type === 'prestamo') loans += e.amount;
     else cuotas += e.amount;
   }

@@ -43,3 +43,18 @@ export function parseAmount(v: string | number | null | undefined): number {
 export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }
+
+const usd = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const uva = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Monto en su moneda: "$ 1.000", "US$ 120,50", "1.234,56 UVA". */
+export function fmtCur(n: number, currency?: string): string {
+  if (currency === 'USD') return 'US$ ' + usd.format(n);
+  if (currency === 'UVA') return uva.format(n) + ' UVA';
+  return fmt(n);
+}
+
+/** Cotización en pesos con centavos: "$ 1.675" o "$ 1.523,45". */
+export function fmtRate(n: number): string {
+  return '$ ' + uva.format(n).replace(/,00$/, '');
+}

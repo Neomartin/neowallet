@@ -26,6 +26,7 @@ export function emptyState(): WalletState {
     movements: [],
     plans: [],
     categories: structuredClone(DEFAULT_CATEGORIES),
+    rates: {},
     sample: false,
   };
 }
@@ -39,6 +40,7 @@ export function sampleState(): WalletState {
     version: 1,
     sample: true,
     categories: structuredClone(DEFAULT_CATEGORIES),
+    rates: {},
     movements: [
       { id: 's1', kind: 'income', description: 'Sueldo', amount: 1450000, category: 'Sueldo', date: d(addMonths(now, -6), 1), recurring: true },
       { id: 's2', kind: 'income', description: 'Proyecto web', amount: 320000, category: 'Freelance', date: d(now, 12), recurring: false },
@@ -51,6 +53,8 @@ export function sampleState(): WalletState {
       { id: 's9', kind: 'expense', description: 'Carga SUBE', amount: 15000, category: 'Transporte', date: d(now, 4), recurring: false },
       { id: 's10', kind: 'expense', description: 'Cena cumpleaños', amount: 54000, category: 'Salidas', date: d(now, 14), recurring: false },
       { id: 's11', kind: 'expense', description: 'Supermercado', amount: 102300, category: 'Supermercado', date: d(prev, 6), recurring: false },
+      { id: 's13', kind: 'expense', description: 'Spotify y Netflix', amount: 18, currency: 'USD', category: 'Salidas', date: d(addMonths(now, -4), 7), billMonth: addMonths(now, -3), recurring: true },
+      { id: 's14', kind: 'expense', description: 'Pasaje de avión', amount: 240, currency: 'USD', category: 'Otros gastos', date: d(now, 9), billMonth: addMonths(now, 1), recurring: false },
       { id: 's12', kind: 'expense', description: 'Nafta', amount: 40000, category: 'Transporte', date: d(prev, 18), recurring: false },
     ],
     plans: [
@@ -73,6 +77,16 @@ export function sampleState(): WalletState {
         id: 'p4', type: 'prestamo', description: 'Préstamo personal', category: 'Préstamos',
         principal: 2000000, installments: 18, rate: 62, installmentAmount: frenchInstallment(2000000, 62, 18),
         firstMonth: addMonths(now, -7), date: d(addMonths(now, -8), 3),
+      },
+      {
+        id: 'p5', type: 'cuotas', description: 'Auriculares (compra en el exterior)', category: 'Tecnología', currency: 'USD',
+        principal: 300, installments: 6, installmentAmount: fixedInstallment(300, 6),
+        firstMonth: addMonths(now, -2), date: d(addMonths(now, -3), 15),
+      },
+      {
+        id: 'p6', type: 'prestamo', description: 'Préstamo prendario UVA', category: 'Préstamos', currency: 'UVA',
+        principal: 6000, installments: 36, rate: 8, installmentAmount: frenchInstallment(6000, 8, 36),
+        firstMonth: addMonths(now, -10), date: d(addMonths(now, -11), 12),
       },
     ],
   };

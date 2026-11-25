@@ -16,6 +16,19 @@ Hecha con **Svelte 5 + Vite + TypeScript**, solo frontend.
 - **Proyección:** gráfico de barras apiladas (fijos, variables, préstamos y cuotas) con la línea de ingresos, a 6, 12 o 24 meses.
 - **Ajustes:** categorías editables, copia y restauración de datos en JSON.
 
+## Monedas y cotizaciones
+
+- Gastos, ingresos y compras en cuotas en **pesos o dólares**; préstamos también en **UVA**.
+- Los montos se pasan a pesos con la cotización del día o con una cotización fijada para ese movimiento.
+- **Dólar blue** (venta) desde [DolarApi](https://dolarapi.com) y **UVA** desde [ArgentinaDatos](https://argentinadatos.com) (datos del BCRA). Se actualizan al abrir la app y a pedido; si no se pueden obtener, se cargan a mano.
+- Los consumos en dólares se pueden imputar al mes siguiente (resumen de tarjeta).
+
+> Como página de Claude, el navegador bloquea las llamadas a otros sitios, así que ahí las cotizaciones se cargan a mano. Publicada en GitHub Pages (o cualquier hosting estático) se obtienen solas.
+
+## Publicar en GitHub Pages
+
+El workflow `.github/workflows/deploy.yml` construye y publica la app en cada push a `main`. Hay que activar **Settings → Pages → Source: GitHub Actions** (en cuentas gratuitas, el repo tiene que ser público).
+
 ## Dónde se guardan los datos
 
 - Siempre en el navegador (`localStorage`).

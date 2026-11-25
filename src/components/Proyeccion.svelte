@@ -3,6 +3,7 @@
   import { endingPlans, installmentsInMonth, projection } from '../lib/calc';
   import { addMonths, currentYM, monthName, monthShort } from '../lib/dates';
   import { fmt } from '../lib/format';
+  import { toARS } from '../lib/rates';
   import { SERIES } from '../lib/series';
   import { wallet } from '../lib/store.svelte';
 
@@ -14,7 +15,7 @@
   const from = $derived(addMonths(now, fromOffset));
   const data = $derived(projection(wallet.state, from, months));
   const sel = $derived(data.find((d) => d.ym === selected) ?? null);
-  const selEntries = $derived(sel ? installmentsInMonth(wallet.state.plans, sel.ym) : []);
+  const selEntries = $derived(sel ? installmentsInMonth(wallet.state.plans, sel.ym, wallet.state.rates) : []);
 
   const first = $derived(data[0]);
   const last = $derived(data.at(-1));
@@ -26,7 +27,7 @@
     ending.map((e) => ({
       month: addMonths(e.last, 1),
       plan: e.plan,
-      amount: e.plan.installmentAmount,
+      amount: toARS(e.plan.installmentAmount, e.plan.currency, e.plan.fx, wallet.state.rates),
     })),
   );
 
@@ -132,7 +133,7 @@
         </tbody>
       </table>
     </div>
-    <p class="small muted note">Los meses futuros incluyen ingresos y gastos fijos, cuotas y préstamos. Los gastos variables cuentan solo si ya los cargaste.</p>
+    <p class="small muted note">Los meses futuros incluyen ingresos y gastos fijos, cuotas y préstamos. Los gastos variables cuentan solo si ya los cargaste. Lo que está en dólares o UVA se pasa a pesos con la cotización de hoy (o la fijada), porque no sabemos cuánto va a valer después.</p>
   </section>
 </div>
 

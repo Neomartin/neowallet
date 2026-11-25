@@ -1,5 +1,7 @@
 <script lang="ts">
   import PlanCard from './PlanCard.svelte';
+  import RatesBar from './RatesBar.svelte';
+  import { toARS } from '../lib/rates';
   import { installmentsInMonth, planLastMonth, planProgress } from '../lib/calc';
   import { currentYM, diffMonths, monthName } from '../lib/dates';
   import { fmt } from '../lib/format';
@@ -22,8 +24,10 @@
       .sort((a, b) => diffMonths(b.prog.lastMonth, a.prog.lastMonth))
       .map(({ p }) => p),
   );
-  const thisMonth = $derived(installmentsInMonth(wallet.state.plans, now).reduce((s, e) => s + e.amount, 0));
-  const remaining = $derived(withProg.reduce((s, x) => s + x.prog.remainingAmount, 0));
+  const thisMonth = $derived(installmentsInMonth(wallet.state.plans, now, wallet.state.rates).reduce((s, e) => s + e.amount, 0));
+  const remaining = $derived(
+    withProg.reduce((s, x) => s + toARS(x.prog.remainingAmount, x.p.currency, x.p.fx, wallet.state.rates), 0),
+  );
   const freeFrom = $derived.by(() => {
     const active = wallet.state.plans.filter((p) => !planProgress(p, now).finished);
     if (!active.length) return null;
@@ -46,6 +50,8 @@
   <div><dt>Falta pagar en total</dt><dd class="num">{fmt(remaining)}</dd></div>
   <div><dt>Terminás todo en</dt><dd>{freeFrom ? monthName(freeFrom) : '—'}</dd></div>
 </dl>
+
+{#if wallet.state.plans.some((p) => p.currency)}<div class="ratesline"><RatesBar /></div>{/if}
 
 <div class="filters">
   <div class="seg" role="group" aria-label="Estado">
@@ -86,6 +92,7 @@
     .totals { grid-template-columns: 1fr 1fr; }
     .totals div:last-child { grid-column: span 2; }
   }
+  .ratesline { margin-bottom: 16px; }
   .filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
   .filters .seg { flex: 1 1 280px; }
   .list { display: grid; gap: 14px; }

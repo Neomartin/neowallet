@@ -2,7 +2,9 @@
   import Icon from './Icon.svelte';
   import { planProgress, planTotal } from '../lib/calc';
   import { addMonths, currentYM, monthName, monthShort } from '../lib/dates';
-  import { fmt } from '../lib/format';
+  import { fmt, fmtCur } from '../lib/format';
+  import { toARS } from '../lib/rates';
+  import { wallet } from '../lib/store.svelte';
   import type { Plan } from '../lib/types';
 
   let { plan, onedit, ondelete, compact = false }: {
@@ -15,6 +17,8 @@
   const now = currentYM();
   const prog = $derived(planProgress(plan, now));
   const color = $derived(plan.type === 'prestamo' ? 'var(--s-loans)' : 'var(--s-cuotas)');
+  const foreign = $derived(!!plan.currency && plan.currency !== 'ARS');
+  const cuotaARS = $derived(toARS(plan.installmentAmount, plan.currency, plan.fx, wallet.state.rates));
   const pct = $derived(Math.round((prog.paid / plan.installments) * 100));
 </script>
 
@@ -23,12 +27,12 @@
     <div class="title">
       <h3>{plan.description || (plan.type === 'prestamo' ? 'Préstamo' : 'Compra en cuotas')}</h3>
       <p class="small muted">
-        {plan.type === 'prestamo' ? 'Préstamo' : 'Cuotas'} · {plan.category}{#if plan.type === 'prestamo' && plan.rate}&nbsp;· TNA {plan.rate}%{/if}
+        {plan.type === 'prestamo' ? 'Préstamo' : 'Cuotas'}{foreign ? ` en ${plan.currency === 'USD' ? 'dólares' : 'UVA'}` : ''} · {plan.category}{#if plan.fx}&nbsp;· cotización fija {fmt(plan.fx)}{/if}{#if plan.type === 'prestamo' && plan.rate}&nbsp;· TNA {plan.rate}%{/if}
       </p>
     </div>
     <div class="amount">
-      <strong class="num">{fmt(plan.installmentAmount)}</strong>
-      <span class="small muted">por mes</span>
+      <strong class="num">{fmtCur(plan.installmentAmount, plan.currency)}</strong>
+      <span class="small muted num">{foreign ? (cuotaARS > 0 ? `≈ ${fmt(cuotaARS)} por mes` : 'sin cotización') : 'por mes'}</span>
     </div>
   </header>
 
@@ -58,8 +62,8 @@
 
   {#if !compact}
     <dl class="stats">
-      <div><dt>Total</dt><dd class="num">{fmt(planTotal(plan))}</dd></div>
-      <div><dt>Falta pagar</dt><dd class="num">{fmt(prog.remainingAmount)}</dd></div>
+      <div><dt>Total</dt><dd class="num">{fmtCur(planTotal(plan), plan.currency)}</dd></div>
+      <div><dt>Falta pagar</dt><dd class="num">{fmtCur(prog.remainingAmount, plan.currency)}</dd></div>
       <div><dt>Pagado</dt><dd class="num">{pct}%</dd></div>
     </dl>
     {#if onedit || ondelete}
@@ -91,7 +95,7 @@
   .pip.paid { background: var(--c); }
   .pip.current { background: color-mix(in srgb, var(--c) 55%, transparent); outline: 2px solid var(--c); outline-offset: 1px; }
   .facts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
-  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin: 0; }
   .stats div { background: var(--field); border-radius: var(--radius-s); padding: 8px 10px; }
   dt { font-size: 12.5px; color: var(--muted); }
   dd { margin: 0; font-weight: 700; font-size: 15px; }

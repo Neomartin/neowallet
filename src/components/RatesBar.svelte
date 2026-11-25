@@ -1,0 +1,131 @@
+<script lang="ts">
+  import Icon from './Icon.svelte';
+  import { SOURCES } from '../lib/rates';
+  import { fmtRate } from '../lib/format';
+  import { wallet } from '../lib/store.svelte';
+
+  let { only }: { only?: 'USD' | 'UVA' } = $props();
+
+  const items = $derived((['USD', 'UVA'] as const).filter((c) => !only || c === only));
+  let open = $state<'USD' | 'UVA' | null>(null);
+  let manual = $state<number | null>(null);
+
+  const label = { USD: 'Dólar blue', UVA: 'UVA' };
+
+  /** Monedas usadas por algún movimiento o plan sin cotización fija y sin cotización del día. */
+  const missing = $derived(
+    items.filter(
+      (c) =>
+        !wallet.state.rates[c] &&
+        (wallet.state.movements.some((m) => m.currency === c && !m.fx) ||
+          wallet.state.plans.some((p) => p.currency === c && !p.fx)),
+    ),
+  );
+
+  function when(c: 'USD' | 'UVA') {
+    const r = wallet.state.rates[c];
+    if (!r) return 'sin cotización';
+    if (r.source === 'manual') return 'cargada a mano';
+    const d = new Date(r.date.length === 10 ? r.date + 'T12:00:00' : r.date);
+    if (isNaN(+d)) return '';
+    const today = new Date().toDateString() === d.toDateString();
+    return today && r.date.length > 10
+      ? 'hoy ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
+      : d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
+  }
+
+  function toggle(c: 'USD' | 'UVA') {
+    open = open === c ? null : c;
+    manual = wallet.state.rates[c]?.value ?? null;
+  }
+
+  function saveManual(e: SubmitEvent) {
+    e.preventDefault();
+    if (open && manual && manual > 0) {
+      wallet.setManualRate(open, manual);
+      open = null;
+    }
+  }
+</script>
+
+<div class="rates">
+  <div class="chips">
+    {#each items as c}
+      {@const r = wallet.state.rates[c]}
+      {@const st = wallet.rateStatus[c]}
+      <button class="chip" class:active={open === c} class:warn={!r} onclick={() => toggle(c)} aria-expanded={open === c}>
+        <span class="lbl">{label[c]}</span>
+        <b class="num">{r ? fmtRate(r.value) : '—'}</b>
+        <span class="when small">{st === 'loading' ? 'actualizando…' : when(c)}</span>
+      </button>
+    {/each}
+  </div>
+
+  {#if missing.length && !open}
+    <p class="err small">
+      Los montos en {missing.map((c) => (c === 'USD' ? 'dólares' : 'UVA')).join(' y ')} no se suman a los totales hasta que haya cotización. Tocá {missing.length > 1 ? 'cada una' : 'la cotización'} para cargarla.
+    </p>
+  {/if}
+
+  {#if open}
+    {@const r = wallet.state.rates[open]}
+    {@const st = wallet.rateStatus[open]}
+    {@const src = SOURCES[open]}
+    <div class="panel">
+      <div class="row">
+        <p class="small">
+          {#if r?.source === 'auto'}
+            Fuente: {src.name}.{#if open === 'USD' && r.buy}&nbsp;Compra {fmtRate(r.buy)}, venta {fmtRate(r.value)} (usamos la de venta).{/if}
+          {:else if r?.source === 'manual'}
+            Cargada a mano. Tocá Actualizar para traerla de internet.
+          {:else}
+            Todavía no hay cotización.
+          {/if}
+        </p>
+        <button class="btn small" disabled={st === 'loading'} onclick={() => wallet.refreshRates(true, open!)}>
+          <span class:spin={st === 'loading'}><Icon name="repeat" size={16} /></span>
+          {st === 'loading' ? 'Actualizando' : 'Actualizar'}
+        </button>
+      </div>
+      {#if st === 'error'}
+        <p class="err small">
+          No se pudo obtener desde internet. Cargala a mano; podés consultarla en
+          <a href={src.check} target="_blank" rel="noopener noreferrer">{src.checkName}</a>.
+        </p>
+      {/if}
+      <form class="manual" onsubmit={saveManual}>
+        <label class="field">
+          <span>Cargar a mano (pesos por {open === 'USD' ? 'dólar' : 'UVA'})</span>
+          <input class="input" type="number" inputmode="decimal" min="0" step="0.01" bind:value={manual} />
+        </label>
+        <button class="btn ghost" type="submit" disabled={!manual || manual <= 0}>Usar este valor</button>
+      </form>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .rates { display: grid; gap: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    flex: 1 1 160px; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px;
+    align-items: baseline; text-align: left; padding: 10px 14px; border-radius: var(--radius-m);
+    border: 1.5px solid var(--line); background: var(--surface); min-height: 56px;
+  }
+  .chip:hover { background: var(--field); }
+  .chip.active { border-color: var(--cobalt); }
+  .chip.warn { border-style: dashed; }
+  .lbl { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .chip b { font-family: var(--font-display); font-size: 18px; justify-self: end; }
+  .when { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; }
+  .panel { display: grid; gap: 12px; padding: 14px; border-radius: var(--radius-m); background: var(--field); }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  .row p { flex: 1 1 220px; }
+  .manual { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+  .manual .field { flex: 1 1 200px; }
+  .manual .input { background: var(--surface); }
+  .err { color: var(--negative); }
+  .err a { color: inherit; font-weight: 700; }
+  .spin { display: inline-grid; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
