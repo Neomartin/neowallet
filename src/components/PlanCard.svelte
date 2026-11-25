@@ -7,15 +7,19 @@
   import { wallet } from '../lib/store.svelte';
   import type { Plan } from '../lib/types';
 
-  let { plan, onedit, ondelete, compact = false }: {
+  let { plan, onedit, ondelete, compact = false, at }: {
     plan: Plan;
+    /** Mes desde el que se mira el plan (por defecto, el actual). */
+    at?: string;
     onedit?: () => void;
     ondelete?: () => void;
     compact?: boolean;
   } = $props();
 
   const now = currentYM();
-  const prog = $derived(planProgress(plan, now));
+  const view = $derived(at ?? now);
+  const isNow = $derived(view === now);
+  const prog = $derived(planProgress(plan, view));
   const color = $derived(plan.type === 'prestamo' ? 'var(--s-loans)' : 'var(--s-cuotas)');
   const foreign = $derived(!!plan.currency && plan.currency !== 'ARS');
   const cuotaARS = $derived(toARS(plan.installmentAmount, plan.currency, plan.fx, wallet.state.rates));
@@ -53,7 +57,7 @@
     {:else if prog.finished}
       <span>Terminada en {monthName(prog.lastMonth)}</span>
     {:else}
-      <span>Cuota <b class="num">{prog.current}</b> de {plan.installments} este mes</span>
+      <span>Cuota <b class="num">{prog.current}</b> de {plan.installments} {isNow ? 'este mes' : 'en ' + monthName(view)}</span>
     {/if}
     {#if !prog.finished}
       <span class="muted">Termina en {monthName(prog.lastMonth)}</span>
