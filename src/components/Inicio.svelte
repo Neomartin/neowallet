@@ -119,7 +119,7 @@
         <p class="sub">
           {#if sl.s.income > 0}
             {#if sl.over}
-              Es el <b class="over">{pctTxt(sl.pct)}%</b> de lo que {i === 0 ? 'entró' : 'entra'}: <b class="over">−{pctTxt(sl.pct - 100)}%</b>
+              Es el <b class="over">{pctTxt(sl.pct)}%</b> de lo que {i === 0 ? 'entró' : 'entra'} este mes.
             {:else}
               Es el {Math.round(sl.pct)}% de lo que {i === 0 ? 'entró' : 'entra'} este mes.
             {/if}
