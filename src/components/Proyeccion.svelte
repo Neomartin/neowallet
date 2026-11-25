@@ -1,6 +1,7 @@
 <script lang="ts">
   import StackedChart from './StackedChart.svelte';
   import Legend from './Legend.svelte';
+  import AreaChart from './AreaChart.svelte';
   import { endingPlans, installmentsInMonth, projection } from '../lib/calc';
   import { addMonths, currentYM, monthName, monthShort } from '../lib/dates';
   import { fmt } from '../lib/format';
@@ -96,6 +97,24 @@
   </div>
 </section>
 
+<section class="card areacard">
+  <h2>Ingresos y gastos</h2>
+  <p class="small muted">Cada línea va por su cuenta, sin sumarse.</p>
+  <ul class="akey small">
+    <li><span class="sw inc"></span>Ingresos</li>
+    <li><span class="sw exp"></span>Gastos</li>
+  </ul>
+  <AreaChart {data} height={260} bind:selected current={now} />
+  {#if sel}
+    <p class="small readout">
+      <b class="cap">{monthName(sel.ym)}</b>: ingresos <b class="num">{fmt(sel.income)}</b>, gastos <b class="num">{fmt(sel.expenses)}</b>,
+      <span class:neg={sel.balance < 0} class:pos={sel.balance >= 0}>{sel.balance >= 0 ? 'te sobran' : 'te faltan'} <b class="num">{fmt(Math.abs(sel.balance))}</b></span>.
+    </p>
+  {:else}
+    <p class="small muted readout">Tocá un mes para comparar.</p>
+  {/if}
+</section>
+
 <div class="grid">
   <section class="card">
     <h2>Cuándo bajan tus gastos</h2>
@@ -140,6 +159,15 @@
 </div>
 
 <style>
+  .areacard { margin-top: 16px; }
+  .akey { display: flex; gap: 16px; list-style: none; padding: 0; margin: 4px 0 8px; color: var(--muted); }
+  .akey li { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 14px; height: 4px; border-radius: 2px; }
+  .sw.inc { background: var(--s-income); }
+  .sw.exp { background: var(--s-cuotas); }
+  .areacard .readout { margin-top: 10px; }
+  .areacard .cap { text-transform: capitalize; }
+  .areacard .pos { color: var(--income); font-weight: 600; }
   .top { display: grid; gap: 14px; margin: 8px 0 16px; }
   @media (min-width: 1000px) { .top { grid-template-columns: minmax(0, 1fr) auto; align-items: end; } }
   .lead { margin-top: 6px; font-size: 17px; }

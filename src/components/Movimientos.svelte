@@ -2,6 +2,7 @@
   import Icon from './Icon.svelte';
   import Amount from './Amount.svelte';
   import RatesBar from './RatesBar.svelte';
+  import Donut from './Donut.svelte';
   import { installmentsInMonth, movementARS, movementInMonth, summarize } from '../lib/calc';
   import { addMonths, currentYM, dayLabel, monthName } from '../lib/dates';
   import { fmt } from '../lib/format';
@@ -78,6 +79,28 @@
     if (keep.length !== cats.length) cats = keep;
   });
   const toggleCat = (c: string) => (cats = cats.includes(c) ? cats.filter((x) => x !== c) : [...cats, c]);
+  const PALETTE = ['#2340d8', '#f0476e', '#ff9640', '#14a58b', '#8b5cf6', '#38bdf8', '#e5b400'];
+  /** Gastos del mes por categoría (sin aplicar el filtro de categorías, para poder elegirlas desde el gráfico). */
+  const spendByCat = $derived.by(() => {
+    if (filter === 'income') return [];
+    const t = new Map<string, number>();
+    const add = (cat: string, v: number) => t.set(cat, (t.get(cat) ?? 0) + v);
+    for (const m of inMonth) {
+      if (m.kind !== 'expense' || !matchPay(m.card)) continue;
+      if (q && !(m.description.toLowerCase().includes(q) || m.category.toLowerCase().includes(q))) continue;
+      add(m.category, movementARS(m, wallet.state.rates));
+    }
+    for (const e of installmentsInMonth(wallet.state.plans, ym, wallet.state.rates)) {
+      if (!matchPay(e.plan.card)) continue;
+      if (q && !(e.plan.description.toLowerCase().includes(q) || e.plan.category.toLowerCase().includes(q))) continue;
+      add(e.plan.category || 'Otros', e.amount);
+    }
+    const sorted = [...t.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    const top = sorted.slice(0, 7).map(([k, v], i) => ({ key: k, label: k, value: v, color: PALETTE[i] }));
+    const rest = sorted.slice(7).reduce((u, [, v]) => u + v, 0);
+    return rest > 0 ? [...top, { key: '__otras', label: 'Otras', value: rest, color: '#8a93ad' }] : top;
+  });
+  const sliceToggle = (k: string) => k !== '__otras' && toggleCat(k);
   const nothing = $derived(!fixed.length && !cuotas.length && !byDay.length);
   const usesForeign = $derived(
     wallet.state.movements.some((m) => m.currency) || wallet.state.plans.some((p) => p.currency),
@@ -142,6 +165,13 @@
   {/each}
 </div>
 
+{#if spendByCat.length}
+  <section class="card donutcard">
+    <h2>Gastos por categoría</h2>
+    <Donut slices={spendByCat} selected={cats} ontoggle={sliceToggle} caption={isCard ? 'En tarjetas' : 'Gastos'} />
+  </section>
+{/if}
+
 {#if nothing}
   <div class="empty">
     <p>No hay movimientos en {monthName(ym)}{q || cats.length || pay || filter !== 'all' ? ' con esos filtros' : ''}.</p>
@@ -204,6 +234,7 @@
 {/each}
 
 <style>
+  .donutcard { margin-bottom: 18px; }
   .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 0 16px; }
   .month-nav { display: flex; align-items: center; gap: 4px; background: var(--field); border-radius: 999px; padding: 2px; }
   .month { border: 0; background: none; font-weight: 700; min-width: 150px; min-height: 44px; text-transform: capitalize; }
