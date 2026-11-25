@@ -43,6 +43,8 @@ export interface Movement {
   recurring: boolean;
   /** Último mes (inclusive) de un fijo. Vacío = sin fin. */
   endMonth?: YM;
+  /** Tarjeta con la que se pagó. Sin valor = efectivo, débito o transferencia. */
+  card?: string;
   note?: string;
   /** Cambio local que todavía no llegó a la API. */
   unsynced?: 'create' | 'update';
@@ -71,6 +73,8 @@ export interface Plan {
   firstMonth: YM;
   /** Fecha de la compra o del préstamo "YYYY-MM-DD". */
   date: string;
+  /** Tarjeta con la que se pagó. Sin valor = efectivo, débito o transferencia. */
+  card?: string;
   note?: string;
   /** Cambio local que todavía no llegó a la API. */
   unsynced?: 'create' | 'update';
@@ -81,11 +85,21 @@ export interface Categories {
   expense: string[];
 }
 
+/** Una tarjeta propia. Se guarda solo en este dispositivo; los gastos la referencian por nombre. */
+export interface CardInfo {
+  name: string;
+  bank?: string;
+  /** Límite de compra en pesos, para ver cuánto del límite llevás usado. */
+  limit?: number;
+}
+
 export interface WalletState {
   version: 1;
   movements: Movement[];
   plans: Plan[];
   categories: Categories;
+  /** Tarjetas que se pueden elegir al cargar un gasto. */
+  cards: CardInfo[];
   rates: Rates;
   /** true mientras se muestran los datos de ejemplo. */
   sample: boolean;

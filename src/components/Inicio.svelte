@@ -29,14 +29,14 @@
       if (m.kind !== 'expense' || !movementInMonth(m, month)) continue;
       out.push({
         id: m.id, kind: m.recurring ? 'fixed' : 'variable', title: m.description || m.category,
-        sub: m.category + (m.recurring ? ' · todos los meses' : ' · ' + dayLabel(m.date)),
+        sub: m.category + (m.card ? ' · ' + m.card : '') + (m.recurring ? ' · todos los meses' : ' · ' + dayLabel(m.date)),
         ars: movementARS(m, wallet.state.rates), amount: m.amount, currency: m.currency, fx: m.fx, mov: m.id,
       });
     }
     for (const e of installmentsInMonth(wallet.state.plans, month, wallet.state.rates)) {
       out.push({
         id: e.plan.id, kind: e.plan.type === 'prestamo' ? 'loans' : 'cuotas', title: e.plan.description || 'Cuota',
-        sub: (e.plan.type === 'prestamo' ? 'Préstamo' : e.plan.category) + ` · cuota ${e.number} de ${e.plan.installments}`,
+        sub: (e.plan.type === 'prestamo' ? 'Préstamo' : e.plan.category) + (e.plan.card ? ' · ' + e.plan.card : '') + ` · cuota ${e.number} de ${e.plan.installments}`,
         ars: e.amount, amount: e.original, currency: e.plan.currency, fx: e.plan.fx, plan: e.plan.id,
       });
     }
@@ -154,7 +154,7 @@
         {#each recent as m (m.id)}
           <li>
             <div class="row">
-              <span class="r-main"><b>{m.description || m.category}</b><span class="small muted">{m.category} · {dayLabel(m.date)}</span></span>
+              <span class="r-main"><b>{m.description || m.category}</b><span class="small muted">{m.category}{m.card ? ' · ' + m.card : ''} · {dayLabel(m.date)}</span></span>
               <Amount amount={m.amount} currency={m.currency} fx={m.fx} sign={m.kind === 'income' ? '+' : '−'} income={m.kind === 'income'} />
               <button class="edit" aria-label={'Editar ' + (m.description || m.category)} title="Editar" onclick={() => router.go('nuevo', { mov: m.id, from: 'inicio' })}>
                 <Icon name="edit" size={16} />

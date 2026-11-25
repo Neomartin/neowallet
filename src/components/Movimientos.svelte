@@ -13,26 +13,29 @@
   let ym = $state(currentYM());
   let filter = $state<'all' | 'expense' | 'income'>('all');
   let cats = $state<string[]>([]);
+  /** '' = todos, 'cash' = sin tarjeta, o el nombre de una tarjeta. */
+  let pay = $state('');
   let query = $state('');
 
   const q = $derived(query.trim().toLowerCase());
-  const matches = (desc: string, cat: string) =>
-    (!cats.length || cats.includes(cat)) && (!q || desc.toLowerCase().includes(q) || cat.toLowerCase().includes(q));
+  const matchPay = (card?: string) => !pay || (pay === 'cash' ? !card : card === pay);
+  const matches = (desc: string, cat: string, card?: string) =>
+    matchPay(card) && (!cats.length || cats.includes(cat)) && (!q || desc.toLowerCase().includes(q) || cat.toLowerCase().includes(q));
 
   const inMonth = $derived(wallet.state.movements.filter((m) => movementInMonth(m, ym)));
   const fixed = $derived(
     inMonth
-      .filter((m) => m.recurring && (filter === 'all' || m.kind === filter) && matches(m.description, m.category))
+      .filter((m) => m.recurring && (filter === 'all' || m.kind === filter) && matches(m.description, m.category, m.card))
       .sort((a, b) => (a.kind === b.kind ? movementARS(b, wallet.state.rates) - movementARS(a, wallet.state.rates) : a.kind === 'income' ? -1 : 1)),
   );
   const cuotas = $derived(
     filter === 'income'
       ? []
-      : installmentsInMonth(wallet.state.plans, ym, wallet.state.rates).filter((e) => matches(e.plan.description, e.plan.category)),
+      : installmentsInMonth(wallet.state.plans, ym, wallet.state.rates).filter((e) => matches(e.plan.description, e.plan.category, e.plan.card)),
   );
   const byDay = $derived.by(() => {
     const list = inMonth
-      .filter((m) => !m.recurring && (filter === 'all' || m.kind === filter) && matches(m.description, m.category))
+      .filter((m) => !m.recurring && (filter === 'all' || m.kind === filter) && matches(m.description, m.category, m.card))
       .sort((a, b) => b.date.localeCompare(a.date));
     const groups: { date: string; items: Movement[] }[] = [];
     for (const m of list) {
@@ -43,6 +46,15 @@
     return groups;
   });
   const sum = $derived(summarize(wallet.state, ym));
+  /** Lo que cae este mes en cada tarjeta. */
+  const cardTotals = $derived.by(() => {
+    const t = new Map<string, number>();
+    for (const m of inMonth) if (m.kind === 'expense' && m.card) t.set(m.card, (t.get(m.card) ?? 0) + movementARS(m, wallet.state.rates));
+    for (const e of installmentsInMonth(wallet.state.plans, ym, wallet.state.rates)) if (e.plan.card) t.set(e.plan.card, (t.get(e.plan.card) ?? 0) + e.amount);
+    return [...t.entries()].sort((a, b) => b[1] - a[1]);
+  });
+  const limitOf = (name: string) => wallet.state.cards.find((c) => c.name === name)?.limit;
+  const payOptions = $derived([...new Set([...wallet.state.cards.map((c) => c.name), ...wallet.state.movements.map((m) => m.card), ...wallet.state.plans.map((p) => p.card)].filter(Boolean) as string[])]);
   const allCats = $derived(
     [...new Set(
       filter === 'expense'
@@ -95,6 +107,22 @@
   <input class="input" type="search" placeholder="Buscar" bind:value={query} aria-label="Buscar" />
 </div>
 
+{#if cardTotals.length}
+  <ul class="cardtotals" aria-label="Total por tarjeta en el mes">
+    {#each cardTotals as [name, total] (name)}
+      <li><Icon name="card" size={16} /> {name} <b class="num">{fmt(total)}</b>{#if limitOf(name)}<span class="muted">de {fmt(limitOf(name) ?? 0)}</span>{/if}</li>
+    {/each}
+  </ul>
+{/if}
+
+<div class="catbar" role="group" aria-label="Medio de pago">
+  <button class="cat" aria-pressed={pay === ''} onclick={() => (pay = '')}>Todos los pagos</button>
+  <button class="cat" aria-pressed={pay === 'cash'} onclick={() => (pay = 'cash')}>Efectivo o débito</button>
+  {#each payOptions as c (c)}
+    <button class="cat" aria-pressed={pay === c} onclick={() => (pay = pay === c ? '' : c)}><Icon name="card" size={15} /> {c}</button>
+  {/each}
+</div>
+
 <div class="catbar" role="group" aria-label="Categorías">
   <button class="cat" aria-pressed={cats.length === 0} onclick={() => (cats = [])}>Todas</button>
   {#each allCats as c (c)}
@@ -104,7 +132,7 @@
 
 {#if nothing}
   <div class="empty">
-    <p>No hay movimientos en {monthName(ym)}{q || cats.length || filter !== 'all' ? ' con esos filtros' : ''}.</p>
+    <p>No hay movimientos en {monthName(ym)}{q || cats.length || pay || filter !== 'all' ? ' con esos filtros' : ''}.</p>
     <button class="btn small" onclick={() => router.go('nuevo')}>Cargar movimiento</button>
   </div>
 {/if}
@@ -116,7 +144,7 @@
       {#each fixed as m (m.id)}
         <li>
           <button class="row" onclick={() => router.go('nuevo', { mov: m.id })}>
-            <span class="r-main"><b>{m.description || m.category}</b><span class="small muted">{m.category} · todos los meses</span></span>
+            <span class="r-main"><b>{m.description || m.category}</b><span class="small muted">{m.category}{m.card ? ' · ' + m.card : ''} · todos los meses</span></span>
             <Amount amount={m.amount} currency={m.currency} fx={m.fx} sign={m.kind === 'income' ? '+' : '−'} income={m.kind === 'income'} />
           </button>
           <button class="icon-btn" aria-label="Borrar" onclick={() => remove(m)}><Icon name="trash" size={18} /></button>
@@ -135,7 +163,7 @@
           <button class="row" onclick={() => router.go('nuevo', { plan: e.plan.id })}>
             <span class="r-main">
               <b>{e.plan.description}</b>
-              <span class="small muted">{e.plan.type === 'prestamo' ? 'Préstamo' : e.plan.category} · cuota {e.number} de {e.plan.installments}</span>
+              <span class="small muted">{e.plan.type === 'prestamo' ? 'Préstamo' : e.plan.category}{e.plan.card ? ' · ' + e.plan.card : ''} · cuota {e.number} de {e.plan.installments}</span>
             </span>
             <Amount amount={e.original} currency={e.plan.currency} fx={e.plan.fx} sign="−" />
           </button>
@@ -153,7 +181,7 @@
       {#each g.items as m (m.id)}
         <li>
           <button class="row" onclick={() => router.go('nuevo', { mov: m.id })}>
-            <span class="r-main"><b>{m.description || m.category}</b><span class="small muted">{m.category}</span></span>
+            <span class="r-main"><b>{m.description || m.category}</b><span class="small muted">{m.category}{m.card ? ' · ' + m.card : ''}</span></span>
             <Amount amount={m.amount} currency={m.currency} fx={m.fx} sign={m.kind === 'income' ? '+' : '−'} income={m.kind === 'income'} />
           </button>
           <button class="icon-btn" aria-label="Borrar" onclick={() => remove(m)}><Icon name="trash" size={18} /></button>
@@ -176,7 +204,10 @@
   .ratesline { margin-bottom: 16px; }
   .filters { display: grid; gap: 10px; margin-bottom: 18px; }
   @media (min-width: 720px) { .filters { grid-template-columns: auto minmax(0, 1fr); align-items: center; } }
-  .catbar { display: flex; gap: 8px; margin: 0 -4px 18px; padding: 2px 4px; overflow-x: auto; scrollbar-width: none; }
+  .cardtotals { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; }
+  .cardtotals li { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--field); font-size: 14px; }
+  .cat { display: inline-flex; align-items: center; gap: 6px; }
+  .catbar { display: flex; gap: 8px; margin: 0 -4px 10px; padding: 2px 4px; overflow-x: auto; scrollbar-width: none; }
   .catbar::-webkit-scrollbar { display: none; }
   @media (min-width: 900px) { .catbar { flex-wrap: wrap; overflow: visible; } }
   .cat {

@@ -32,6 +32,14 @@
   let category = $state(editMov?.category ?? editPlan?.category ?? '');
   let date = $state(editMov?.date ?? editPlan?.date ?? todayISO());
   let note = $state(editMov?.note ?? editPlan?.note ?? '');
+  let card = $state(editMov?.card ?? editPlan?.card ?? '');
+  let onCard = $state(Boolean(editMov?.card ?? editPlan?.card));
+  const canCard = $derived(type === 'expense' || type === 'cuotas');
+  const cards = $derived([...new Set([...wallet.state.cards.map((c) => c.name), ...(card ? [card] : [])])]);
+  function setOnCard(v: boolean) {
+    onCard = v;
+    if (v && !card) card = wallet.state.cards[0]?.name ?? '';
+  }
 
   // moneda y cotización
   let currency = $state<Currency>(editMov?.currency ?? editPlan?.currency ?? 'ARS');
@@ -185,6 +193,7 @@
           date,
           recurring,
           endMonth: recurring && endMonth ? endMonth : undefined,
+          card: type === 'expense' && onCard && card ? card : undefined,
           note: note.trim() || undefined,
         };
         const r = editMov ? await wallet.updateMovement(editMov.id, data) : await wallet.addMovement(data);
@@ -203,6 +212,7 @@
           fx: foreign && fxMode === 'fixed' ? (fx ?? undefined) : undefined,
           firstMonth,
           date,
+          card: type === 'cuotas' && onCard && card ? card : undefined,
           note: note.trim() || undefined,
         };
         const r = editPlan ? await wallet.updatePlan(editPlan.id, data) : await wallet.addPlan(data);
@@ -404,6 +414,26 @@
         </div>
       {/if}
 
+      {#if canCard}
+        <div class="field">
+          <span>Pagado con</span>
+          <div class="seg" role="group" aria-label="Medio de pago">
+            <button type="button" aria-pressed={!onCard} onclick={() => setOnCard(false)}>Efectivo o débito</button>
+            <button type="button" aria-pressed={onCard} onclick={() => setOnCard(true)}>Tarjeta</button>
+          </div>
+          {#if onCard}
+            {#if cards.length}
+              <div class="chips" role="group" aria-label="Tarjeta">
+                {#each cards as c (c)}
+                  <button type="button" class="chip wide" aria-pressed={card === c} onclick={() => (card = c)}>{c}</button>
+                {/each}
+              </div>
+            {/if}
+            <p class="small muted">Podés sumar o quitar tarjetas en Ajustes.</p>
+          {/if}
+        </div>
+      {/if}
+
       <label class="field">
         <span>Nota (opcional)</span>
         <input class="input" type="text" maxlength="140" bind:value={note} />
@@ -514,6 +544,7 @@
     font-weight: 700; font-variant-numeric: tabular-nums;
   }
   .chip[aria-pressed='true'] { background: var(--cobalt); color: #fff; }
+  .chip.wide { padding: 0 16px; }
   .chip-input { width: 92px; flex: none; }
   .fxbox { padding: 14px; border-radius: var(--radius-m); border: 1.5px solid var(--line); gap: 10px; }
   .convert { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }

@@ -1,11 +1,11 @@
-import { emptyState, sampleState } from './sample';
+import { DEFAULT_CARDS, emptyState, sampleState } from './sample';
 import { api, ApiError, toRemote, type Resource } from './api';
 import { track } from './busy.svelte';
 import { apiBase } from './config';
 import { fetchBlue, fetchUva, isStale } from './rates';
 import { SNAPSHOT } from './snapshot';
 import { toasts } from './toast.svelte';
-import type { Currency, Movement, Plan, Rate, Rates, WalletState } from './types';
+import type { CardInfo, Currency, Movement, Plan, Rate, Rates, WalletState } from './types';
 import { uid } from './format';
 
 const LS_KEY = 'neowallet:v1';
@@ -62,6 +62,11 @@ export function normalize(input: unknown): WalletState | null {
       income: Array.isArray(o.categories?.income) ? o.categories!.income.map(String) : base.categories.income,
       expense: Array.isArray(o.categories?.expense) ? o.categories!.expense.map(String) : base.categories.expense,
     },
+    cards: Array.isArray(o.cards)
+      ? o.cards
+          .map((c: any): CardInfo => (typeof c === 'string' ? { name: c } : { name: str(c?.name), bank: c?.bank ? str(c.bank) : undefined, limit: pos(c?.limit) }))
+          .filter((c) => c.name)
+      : structuredClone(DEFAULT_CARDS),
     movements: o.movements.map((m: any): Movement => ({
       id: str(m.id) || uid(),
       kind: m.kind === 'income' ? 'income' : 'expense',
@@ -74,6 +79,7 @@ export function normalize(input: unknown): WalletState | null {
       date: /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : new Date().toISOString().slice(0, 10),
       recurring: Boolean(m.recurring),
       endMonth: /^\d{4}-\d{2}$/.test(m.endMonth) ? m.endMonth : undefined,
+      card: m.card ? str(m.card) : undefined,
       note: m.note ? str(m.note) : undefined,
       unsynced: m.unsynced === 'create' || m.unsynced === 'update' ? m.unsynced : undefined,
     })),
@@ -90,6 +96,7 @@ export function normalize(input: unknown): WalletState | null {
       rate: p.rate == null ? undefined : num(p.rate),
       firstMonth: /^\d{4}-\d{2}$/.test(p.firstMonth) ? p.firstMonth : new Date().toISOString().slice(0, 7),
       date: /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : new Date().toISOString().slice(0, 10),
+      card: p.card ? str(p.card) : undefined,
       note: p.note ? str(p.note) : undefined,
       unsynced: p.unsynced === 'create' || p.unsynced === 'update' ? p.unsynced : undefined,
     })),
@@ -495,6 +502,11 @@ class Wallet {
     return this.#restore('plans', p);
   }
 
+  setCards(list: CardInfo[]) {
+    this.state.cards = list;
+    this.#persist();
+  }
+
   setCategories(kind: 'income' | 'expense', list: string[]) {
     this.state.categories[kind] = list;
     this.#persist();
@@ -532,7 +544,8 @@ class Wallet {
     const idsP = this.#remoteIds('plans');
     const cats = $state.snapshot(this.state.categories);
     const rates = $state.snapshot(this.state.rates);
-    this.state = { ...emptyState(), categories: cats, rates };
+    const cards = $state.snapshot(this.state.cards);
+    this.state = { ...emptyState(), categories: cats, cards, rates };
     this.#persist();
     if (!apiBase() || (!idsM.length && !idsP.length)) return apiBase() ? 'saved' : 'local';
     const [a, b] = await Promise.all([this.#deleteMany('movements', idsM), this.#deleteMany('plans', idsP)]);

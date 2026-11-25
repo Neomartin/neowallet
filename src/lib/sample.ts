@@ -1,6 +1,6 @@
 import { fixedInstallment, frenchInstallment } from './calc';
 import { addMonths, currentYM } from './dates';
-import type { Categories, WalletState } from './types';
+import type { Categories, CardInfo, WalletState } from './types';
 
 export const DEFAULT_CATEGORIES: Categories = {
   income: ['Sueldo', 'Freelance', 'Ventas', 'Inversiones', 'Otros ingresos'],
@@ -20,12 +20,15 @@ export const DEFAULT_CATEGORIES: Categories = {
   ],
 };
 
+export const DEFAULT_CARDS: CardInfo[] = [{ name: 'Visa' }, { name: 'Mastercard' }];
+
 export function emptyState(): WalletState {
   return {
     version: 1,
     movements: [],
     plans: [],
     categories: structuredClone(DEFAULT_CATEGORIES),
+    cards: structuredClone(DEFAULT_CARDS),
     rates: {},
     sample: false,
   };
@@ -40,6 +43,7 @@ export function sampleState(): WalletState {
     version: 1,
     sample: true,
     categories: structuredClone(DEFAULT_CATEGORIES),
+    cards: structuredClone(DEFAULT_CARDS),
     rates: {},
     movements: [
       { id: 's1', kind: 'income', description: 'Sueldo', amount: 1450000, category: 'Sueldo', date: d(addMonths(now, -6), 1), recurring: true },
@@ -48,10 +52,10 @@ export function sampleState(): WalletState {
       { id: 's4', kind: 'expense', description: 'Internet y celular', amount: 42000, category: 'Servicios', date: d(addMonths(now, -6), 10), recurring: true },
       { id: 's5', kind: 'expense', description: 'Luz y gas', amount: 58000, category: 'Servicios', date: d(addMonths(now, -6), 15), recurring: true },
       { id: 's6', kind: 'expense', description: 'Gimnasio', amount: 35000, category: 'Salud', date: d(addMonths(now, -3), 2), recurring: true },
-      { id: 's7', kind: 'expense', description: 'Supermercado', amount: 96500, category: 'Supermercado', date: d(now, 3), recurring: false },
+      { id: 's7', kind: 'expense', description: 'Supermercado', amount: 96500, category: 'Supermercado', date: d(now, 3), recurring: false, card: 'Visa' },
       { id: 's8', kind: 'expense', description: 'Verdulería', amount: 18200, category: 'Supermercado', date: d(now, 8), recurring: false },
       { id: 's9', kind: 'expense', description: 'Carga SUBE', amount: 15000, category: 'Transporte', date: d(now, 4), recurring: false },
-      { id: 's10', kind: 'expense', description: 'Cena cumpleaños', amount: 54000, category: 'Salidas', date: d(now, 14), recurring: false },
+      { id: 's10', kind: 'expense', description: 'Cena cumpleaños', amount: 54000, category: 'Salidas', date: d(now, 14), recurring: false, card: 'Mastercard' },
       { id: 's11', kind: 'expense', description: 'Supermercado', amount: 102300, category: 'Supermercado', date: d(prev, 6), recurring: false },
       { id: 's13', kind: 'expense', description: 'Spotify y Netflix', amount: 18, currency: 'USD', category: 'Salidas', date: d(addMonths(now, -4), 7), billMonth: addMonths(now, -3), recurring: true },
       { id: 's14', kind: 'expense', description: 'Pasaje de avión', amount: 240, currency: 'USD', category: 'Otros gastos', date: d(now, 9), billMonth: addMonths(now, 1), recurring: false },
@@ -61,7 +65,7 @@ export function sampleState(): WalletState {
       {
         id: 'p1', type: 'cuotas', description: 'Heladera no frost', category: 'Hogar',
         principal: 1080000, installments: 12, installmentAmount: fixedInstallment(1080000, 12),
-        firstMonth: addMonths(now, -4), date: d(addMonths(now, -5), 20),
+        firstMonth: addMonths(now, -4), date: d(addMonths(now, -5), 20), card: 'Visa',
       },
       {
         id: 'p2', type: 'cuotas', description: 'Notebook', category: 'Tecnología',

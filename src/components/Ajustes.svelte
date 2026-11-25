@@ -6,7 +6,9 @@
   import { apiBase, DEFAULT_API, inClaude as runsInClaude, setApiBase } from '../lib/config';
   import { normalize, wallet } from '../lib/store.svelte';
   import { toasts } from '../lib/toast.svelte';
-  import { todayISO } from '../lib/dates';
+  import { currentYM, todayISO } from '../lib/dates';
+  import { fmt, parseAmount } from '../lib/format';
+  import { installmentsInMonth, movementARS, movementInMonth } from '../lib/calc';
 
   let catKind = $state<'expense' | 'income'>('expense');
   let newCat = $state('');
@@ -26,6 +28,30 @@
       (globalThis as any).claude.use('downloads').then((d: any) => (downloads = d)).catch(() => {});
     }
   });
+
+  let newCard = $state('');
+  let newBank = $state('');
+  let newLimit = $state('');
+  const cards = $derived(wallet.state.cards);
+  const nowYM = currentYM();
+  /** Consumo del mes actual por tarjeta. */
+  const used = $derived.by(() => {
+    const t = new Map<string, number>();
+    for (const m of wallet.state.movements)
+      if (m.kind === 'expense' && m.card && movementInMonth(m, nowYM)) t.set(m.card, (t.get(m.card) ?? 0) + movementARS(m, wallet.state.rates));
+    for (const e of installmentsInMonth(wallet.state.plans, nowYM, wallet.state.rates))
+      if (e.plan.card) t.set(e.plan.card, (t.get(e.plan.card) ?? 0) + e.amount);
+    return t;
+  });
+  function addCard(e: SubmitEvent) {
+    e.preventDefault();
+    const name = newCard.trim();
+    if (!name || cards.some((c) => c.name.toLowerCase() === name.toLowerCase())) return;
+    const limit = parseAmount(newLimit);
+    wallet.setCards([...cards, { name, bank: newBank.trim() || undefined, limit: limit && limit > 0 ? limit : undefined }]);
+    newCard = newBank = newLimit = '';
+  }
+  const removeCard = (name: string) => wallet.setCards(cards.filter((x) => x.name !== name));
 
   const cats = $derived(wallet.state.categories[catKind]);
   const json = () => JSON.stringify($state.snapshot(wallet.state), null, 2);
@@ -190,6 +216,31 @@
   </section>
 
   <section class="card">
+    <h2>Tarjetas</h2>
+    <p class="muted">Cargá tus tarjetas y después asignales los consumos al cargar un gasto o una compra en cuotas.</p>
+    <ul class="cardlist">
+      {#each cards as c (c.name)}
+        {@const u = used.get(c.name) ?? 0}
+        <li>
+          <div class="cinfo">
+            <b>{c.name}</b>
+            <span class="small muted">{c.bank || 'Sin banco'} · este mes {fmt(u)}{c.limit ? ' de ' + fmt(c.limit) : ''}</span>
+            {#if c.limit}<span class="bar" aria-hidden="true"><i style:width={Math.min(100, (u / c.limit) * 100) + '%'} class:over={u > c.limit}></i></span>{/if}
+          </div>
+          <button class="x" aria-label={`Quitar ${c.name}`} onclick={() => removeCard(c.name)}><Icon name="close" size={16} /></button>
+        </li>
+      {/each}
+    </ul>
+    <form class="cardform" onsubmit={addCard}>
+      <input class="input" placeholder="Nombre (ej: Visa Galicia)" maxlength="30" bind:value={newCard} aria-label="Nombre de la tarjeta" />
+      <input class="input" placeholder="Banco (opcional)" maxlength="30" bind:value={newBank} aria-label="Banco" />
+      <input class="input" inputmode="decimal" placeholder="Límite en pesos (opcional)" bind:value={newLimit} aria-label="Límite" />
+      <button class="btn" type="submit" disabled={!newCard.trim()}>Agregar tarjeta</button>
+    </form>
+    <p class="small muted">Las tarjetas se guardan solo en este dispositivo (no en la API). Quitar una no cambia los gastos que ya la usan.</p>
+  </section>
+
+  <section class="card">
     <h2>Tus datos</h2>
     <p class="muted">
       {#if wallet.sync === 'synced' || wallet.sync === 'saving'}
@@ -242,6 +293,13 @@
 </div>
 
 <style>
+  .cardlist { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+  .cardlist li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: var(--radius-m); background: var(--field); }
+  .cinfo { display: grid; gap: 4px; flex: 1; min-width: 0; }
+  .bar { display: block; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--cobalt); }
+  .bar i.over { background: var(--negative); }
+  .cardform { display: grid; gap: 8px; margin-bottom: 8px; }
   .title { margin: 8px 0 16px; }
   .grid { display: grid; gap: 16px; }
   @media (min-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }

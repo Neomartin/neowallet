@@ -31,7 +31,7 @@
     <div class="title">
       <h3>{plan.description || (plan.type === 'prestamo' ? 'Préstamo' : 'Compra en cuotas')}</h3>
       <p class="small muted">
-        {plan.type === 'prestamo' ? 'Préstamo' : 'Cuotas'}{foreign ? ` en ${plan.currency === 'USD' ? 'dólares' : 'UVA'}` : ''} · {plan.category}{#if plan.fx}&nbsp;· cotización fija {fmt(plan.fx)}{/if}{#if plan.type === 'prestamo' && plan.rate}&nbsp;· TNA {plan.rate}%{/if}
+        {plan.type === 'prestamo' ? 'Préstamo' : 'Cuotas'}{foreign ? ` en ${plan.currency === 'USD' ? 'dólares' : 'UVA'}` : ''} · {plan.category}{#if plan.card}&nbsp;· {plan.card}{/if}{#if plan.fx}&nbsp;· cotización fija {fmt(plan.fx)}{/if}{#if plan.type === 'prestamo' && plan.rate}&nbsp;· TNA {plan.rate}%{/if}
       </p>
     </div>
     <div class="amount">
