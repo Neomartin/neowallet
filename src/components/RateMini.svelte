@@ -1,7 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import RatesBar from './RatesBar.svelte';
-  import { fmtRate } from '../lib/format';
   import { rateTrend, rateWhen } from '../lib/rates';
   import { prefs, type RateKey } from '../lib/prefs.svelte';
   import { wallet } from '../lib/store.svelte';
@@ -34,7 +33,7 @@
 <div class="mini" bind:this={root}>
   <button class="pill {key.toLowerCase()}" class:warn={!r} aria-expanded={open} aria-label="Cotizaciones" onclick={() => (open = !open)}>
     <span class="badge" aria-hidden="true">{key === 'USD' ? '$' : 'UVA'}</span>
-    <b class="num">{r ? fmtRate(r.value) : '—'}</b>
+    <b class="num">{r ? '$ ' + Math.round(r.value).toLocaleString('es-AR') : '—'}</b>
     {#if t}<span class="tr" class:upc={t.up} class:downc={!t.up}><Icon name={t.up ? 'up' : 'down'} size={11} /></span>{/if}
     <span class="when">{loading ? 'actualizando…' : rateWhen(r)}</span>
   </button>
