@@ -272,6 +272,15 @@
   .pair > div { min-width: 0; display: grid; gap: 4px; align-content: center; padding: 10px 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.12); font-size: 13px; font-weight: 600; }
   .pair b { font-family: var(--font-display); font-size: clamp(16px, 4.2vw, 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pair small { opacity: 0.8; font-weight: 500; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .inv { position: relative; }
+  .inv::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
+    background: conic-gradient(from var(--a), rgba(255, 216, 77, 0.25) 0deg, #ffd84d 80deg, #fff6c9 150deg, #ffd84d 220deg, rgba(255, 216, 77, 0.25) 320deg, rgba(255, 216, 77, 0.25) 360deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+    animation: spin 6s linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce) { .inv::before { animation: none; } }
   .inv b { color: #ffd84d; }
   .inv .line { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
   .inv em { font-style: normal; font-weight: 500; opacity: 0.85; font-size: 12px; }

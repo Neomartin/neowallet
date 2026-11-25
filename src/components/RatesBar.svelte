@@ -127,6 +127,19 @@
 </div>
 
 <style>
+  @property --a { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+  @keyframes spin { to { --a: 360deg; } }
+  .chip { position: relative; }
+  .chip.usd::before, .chip.uva::before {
+    content: ''; position: absolute; inset: -1.5px; border-radius: inherit; padding: 1.5px; pointer-events: none;
+    --c1: #22c55e; --c2: #d9ffe6;
+    background: conic-gradient(from var(--a), color-mix(in srgb, var(--c1) 25%, transparent) 0deg, var(--c1) 80deg, var(--c2) 150deg, var(--c1) 220deg, color-mix(in srgb, var(--c1) 25%, transparent) 320deg, color-mix(in srgb, var(--c1) 25%, transparent) 360deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+    animation: spin 6s linear infinite;
+  }
+  .chip.uva::before { --c1: #8b5cf6; --c2: #ede4ff; }
+  @media (prefers-reduced-motion: reduce) { .chip.usd::before, .chip.uva::before { animation: none; } }
   .rates { display: grid; gap: 10px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip {
