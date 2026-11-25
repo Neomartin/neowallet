@@ -85,8 +85,8 @@
   .ln { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
   .ln.inc { stroke: var(--s-income); }
   .ln.exp { stroke: var(--s-cuotas); }
-  .ln.inv { stroke: var(--s-invest); stroke-width: 3.5; }
-  .halo { fill: none; stroke: var(--surface); stroke-width: 7; stroke-linejoin: round; stroke-linecap: round; }
+  .ln.inv { stroke: var(--s-invest); }
+  .halo { fill: none; stroke: var(--surface); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
   .fill.inv { fill: color-mix(in srgb, var(--s-invest) 28%, transparent); }
   .dot.inv { fill: var(--s-invest); }
   .guide { stroke: var(--muted); stroke-dasharray: 3 3; }

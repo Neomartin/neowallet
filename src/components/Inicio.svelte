@@ -18,7 +18,12 @@
     Array.from({ length: MONTHS_AHEAD }, (_, i) => {
       const ym = addMonths(now, i);
       const sm = summarize(wallet.state, ym);
-      return { ym, s: sm, pct: sm.income > 0 ? Math.min(100, Math.round((sm.expenses / sm.income) * 100)) : 0 };
+      // Lo invertido, separado en pesos y dólares (los dólares también a su valor en pesos).
+      const inv = wallet.state.movements.filter((m) => m.kind === 'investment' && movementInMonth(m, ym));
+      const pesos = inv.filter((m) => m.currency !== 'USD').reduce((t, m) => t + m.amount, 0);
+      const usd = inv.filter((m) => m.currency === 'USD').reduce((t, m) => t + m.amount, 0);
+      const usdARS = inv.filter((m) => m.currency === 'USD').reduce((t, m) => t + movementARS(m, wallet.state.rates), 0);
+      return { ym, s: sm, pesos, usd, usdARS, pct: sm.income > 0 ? Math.min(100, Math.round((sm.expenses / sm.income) * 100)) : 0 };
     }),
   );
   let slide = $state(0);
@@ -106,12 +111,20 @@
           <div><dt>Gastos fijos</dt><dd class="num">{fmt(sl.s.fixed)}</dd></div>
           <div><dt>Gastos variables</dt><dd class="num">{fmt(sl.s.variable)}</dd></div>
         </dl>
-        {#if sl.s.invest > 0}
-          <p class="invested">Invertido este mes <b class="num">{fmt(sl.s.invest)}</b></p>
-        {/if}
-        <div class="rest" class:pos={sl.s.balance >= 0} class:neg={sl.s.balance < 0}>
-          <span>Resto del sueldo</span>
-          <b class="num">{sl.s.balance > 0 ? '+' : ''}{fmt(sl.s.balance)}</b>
+        <div class="pair">
+          <div class="rest" class:pos={sl.s.balance >= 0} class:neg={sl.s.balance < 0}>
+            <span>Resto del sueldo</span>
+            <b class="num">{sl.s.balance > 0 ? '+' : ''}{fmt(sl.s.balance)}</b>
+          </div>
+          <div class="inv">
+            <span>Invertido</span>
+            {#if sl.pesos > 0}<div class="line"><em>Pesos</em><b class="num">{fmt(sl.pesos)}</b></div>{/if}
+            {#if sl.usd > 0}
+              <div class="line"><em>Dólares</em><b class="num">US$ {sl.usd.toLocaleString('es-AR', { maximumFractionDigits: 2 })}</b></div>
+              <small>≈ {fmt(sl.usdARS)} hoy</small>
+            {/if}
+            {#if sl.pesos <= 0 && sl.usd <= 0}<b class="num">{fmt(0)}</b>{/if}
+          </div>
         </div>
       </div>
     {/each}
@@ -218,12 +231,12 @@
 <style>
   .hero {
     background: var(--cobalt); color: #fff; border-radius: 28px;
-    display: grid; gap: 14px; position: relative; overflow: hidden;
+    display: grid; gap: 8px; position: relative; overflow: hidden;
   }
-  .hero { padding: 0 0 14px; }
+  .hero { padding: 0 0 12px; }
   .track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
   .track::-webkit-scrollbar { display: none; }
-  .slide { flex: 0 0 100%; scroll-snap-align: start; display: grid; gap: 18px; padding: clamp(20px, 4vw, 32px) clamp(20px, 4vw, 32px) 4px; box-sizing: border-box; }
+  .slide { flex: 0 0 100%; scroll-snap-align: start; display: grid; gap: 10px; padding: clamp(16px, 4vw, 28px) clamp(16px, 4vw, 28px) 2px; box-sizing: border-box; }
   .hero-nav { display: flex; align-items: center; justify-content: center; gap: 10px; position: relative; z-index: 1; }
   .hn { width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.16); color: #fff; display: grid; place-items: center; }
   .hn:disabled { opacity: 0.3; }
@@ -236,18 +249,24 @@
   }
   .month { font-weight: 600; opacity: 0.85; }
   .mname { text-transform: capitalize; }
-  .balance { font-size: clamp(40px, 9vw, 64px); font-weight: 800; letter-spacing: -0.03em; margin: 4px 0 6px; color: #fff; }
+  .balance { font-size: clamp(36px, 8.5vw, 58px); font-weight: 800; letter-spacing: -0.03em; margin: 0; color: #fff; }
   .sub { opacity: 0.85; max-width: 46ch; }
   .meter { display: flex; height: 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); overflow: hidden; gap: 2px; }
   .meter span { display: block; height: 100%; }
-  .figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
-  .figures div { background: rgba(255, 255, 255, 0.1); border-radius: 14px; padding: 10px 12px; }
+  .figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+  .figures div { background: rgba(255, 255, 255, 0.1); border-radius: 14px; padding: 8px 12px; }
   .figures dt { font-size: 12px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .figures dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .figures div { min-width: 0; }
-  .invested { margin: 0; display: flex; justify-content: space-between; opacity: 0.9; font-size: 14px; padding: 0 4px; }
-  .rest { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.12); font-weight: 600; }
-  .rest b { padding: 6px 14px; border-radius: 999px; background: #fff; font-family: var(--font-display); font-size: clamp(16px, 4vw, 20px); white-space: nowrap; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pair > div { min-width: 0; display: grid; gap: 4px; align-content: center; padding: 10px 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.12); font-size: 13px; font-weight: 600; }
+  .pair b { font-family: var(--font-display); font-size: clamp(16px, 4.2vw, 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pair small { opacity: 0.8; font-weight: 500; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .inv b { color: #ffd84d; }
+  .inv .line { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+  .inv em { font-style: normal; font-weight: 500; opacity: 0.85; font-size: 12px; }
+  .inv .line b { font-size: clamp(14px, 3.8vw, 17px); }
+  .rest b { justify-self: start; padding: 4px 12px; border-radius: 999px; background: #fff; }
   .rest.pos b { color: #0a7a45; }
   .rest.neg b { color: #c4153f; }
   .figures dd { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: clamp(15px, 3.4vw, 20px); }

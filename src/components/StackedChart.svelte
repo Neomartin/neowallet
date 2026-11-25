@@ -158,8 +158,8 @@
   .bar { transition: opacity 0.15s; }
   .bar.dim { opacity: 0.45; }
   .income { fill: none; stroke: var(--s-income); stroke-width: 2.5; stroke-linejoin: round; pointer-events: none; }
-  .invest-halo { fill: none; stroke: var(--surface); stroke-width: 7; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
-  .invest { fill: none; stroke: var(--s-invest); stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
+  .invest-halo { fill: none; stroke: var(--surface); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
+  .invest { fill: none; stroke: var(--s-invest); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
   .invest-dot { fill: var(--s-invest); stroke: var(--surface); stroke-width: 2.5; pointer-events: none; }
   .income-dot { fill: var(--surface); stroke: var(--s-income); stroke-width: 2; pointer-events: none; }
 </style>
