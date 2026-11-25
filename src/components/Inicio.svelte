@@ -23,7 +23,7 @@
       const pesos = inv.filter((m) => m.currency !== 'USD').reduce((t, m) => t + m.amount, 0);
       const usd = inv.filter((m) => m.currency === 'USD').reduce((t, m) => t + m.amount, 0);
       const usdARS = inv.filter((m) => m.currency === 'USD').reduce((t, m) => t + movementARS(m, wallet.state.rates), 0);
-      return { ym, s: sm, pesos, usd, usdARS, pct: sm.income > 0 ? Math.round((sm.expenses / sm.income) * 100) : 0 };
+      return { ym, s: sm, pesos, usd, usdARS, pct: sm.income > 0 ? (sm.expenses / sm.income) * 100 : 0, over: sm.income > 0 && sm.expenses > sm.income };
     }),
   );
   let slide = $state(0);
@@ -39,6 +39,8 @@
   const RANGES = [6, 12, 24] as const;
   let range = $state<(typeof RANGES)[number]>(6);
   const next = $derived(projection(wallet.state, now, range));
+  /** Un decimal cuando el exceso es chico (p. ej. 100,5%) para que no se redondee a 100. */
+  const pctTxt = (n: number) => (n < 1 || Math.round(n) === 100 ? n.toFixed(1).replace('.', ',') : String(Math.round(n)));
   let showFigures = $state(false);
   let selected = $state<string | null>(null);
 
@@ -116,10 +118,10 @@
         <h1 class="balance num">{fmt(sl.s.expenses)}</h1>
         <p class="sub">
           {#if sl.s.income > 0}
-            {#if sl.pct > 100}
-              Es el <b class="over">{sl.pct}%</b> de lo que {i === 0 ? 'entró' : 'entra'}: <b class="over">−{sl.pct - 100}%</b>
+            {#if sl.over}
+              Es el <b class="over">{pctTxt(sl.pct)}%</b> de lo que {i === 0 ? 'entró' : 'entra'}: <b class="over">−{pctTxt(sl.pct - 100)}%</b>
             {:else}
-              Es el {sl.pct}% de lo que {i === 0 ? 'entró' : 'entra'} este mes.
+              Es el {Math.round(sl.pct)}% de lo que {i === 0 ? 'entró' : 'entra'} este mes.
             {/if}
           {:else if i === 0}
             Cargá tus ingresos para ver cuánto te queda.
