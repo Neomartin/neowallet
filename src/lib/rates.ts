@@ -1,3 +1,4 @@
+import { todayISO } from './dates';
 import type { Currency, Rate, Rates } from './types';
 
 /** Fuentes públicas, gratuitas y sin clave. */
@@ -46,7 +47,7 @@ export async function fetchBlue(): Promise<Rate> {
 export async function fetchUva(): Promise<Rate> {
   const list = (await getJSON(SOURCES.UVA.url, 15000)) as { fecha: string; valor: number }[];
   if (!Array.isArray(list) || !list.length) throw new Error('Respuesta inesperada');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO(); // fecha local: de noche, en UTC ya sería "mañana"
   const valid = list.filter((x) => x && typeof x.valor === 'number' && x.fecha <= today);
   const last = (valid.length ? valid : list).reduce((a, b) => (b.fecha > a.fecha ? b : a));
   return { value: last.valor, date: last.fecha, source: 'auto', fetchedAt: new Date().toISOString() };

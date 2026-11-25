@@ -13,7 +13,8 @@ export interface Rate {
   buy?: number;
   /** Fecha y hora de la cotización (ISO). */
   date: string;
-  source: 'auto' | 'manual';
+  /** auto = de internet, manual = cargada a mano, snapshot = último valor conocido que viene con la app. */
+  source: 'auto' | 'manual' | 'snapshot';
   /** Cuándo la obtuvimos (ISO). */
   fetchedAt?: string;
 }

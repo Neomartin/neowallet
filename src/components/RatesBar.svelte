@@ -27,6 +27,10 @@
     const r = wallet.state.rates[c];
     if (!r) return 'sin cotización';
     if (r.source === 'manual') return 'cargada a mano';
+    if (r.source === 'snapshot') {
+      const d = new Date(r.date.length === 10 ? r.date + 'T12:00:00' : r.date);
+      return isNaN(+d) ? 'último valor conocido' : 'al ' + d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
+    }
     const d = new Date(r.date.length === 10 ? r.date + 'T12:00:00' : r.date);
     if (isNaN(+d)) return '';
     const today = new Date().toDateString() === d.toDateString();
@@ -79,6 +83,9 @@
         <p class="small">
           {#if r?.source === 'auto'}
             Fuente: {src.name}.{#if open === 'USD' && r.buy}&nbsp;Compra {fmtRate(r.buy)}, venta {fmtRate(r.value)} (usamos la de venta).{/if}
+          {:else if r?.source === 'snapshot'}
+            Último valor conocido ({when(open)}). {#if open === 'USD' && r.buy}Compra {fmtRate(r.buy)}, venta {fmtRate(r.value)}.{/if}
+            Tocá Actualizar para pedirla de internet.
           {:else if r?.source === 'manual'}
             Cargada a mano. Tocá Actualizar para traerla de internet.
           {:else}
@@ -91,7 +98,7 @@
       </div>
       {#if st === 'error'}
         <p class="err small">
-          No se pudo obtener desde internet. Cargala a mano; podés consultarla en
+          No se pudo consultar en internet{r ? '; se usa el último valor conocido' : ''}. Podés cargarla a mano; consultala en
           <a href={src.check} target="_blank" rel="noopener noreferrer">{src.checkName}</a>.
         </p>
       {/if}

@@ -3,6 +3,7 @@ import { api, ApiError, toRemote, type Resource } from './api';
 import { track } from './busy.svelte';
 import { apiBase } from './config';
 import { fetchBlue, fetchUva, isStale } from './rates';
+import { SNAPSHOT } from './snapshot';
 import { toasts } from './toast.svelte';
 import type { Currency, Movement, Plan, Rate, Rates, WalletState } from './types';
 import { uid } from './format';
@@ -46,7 +47,7 @@ export function normalize(input: unknown): WalletState | null {
   const ym = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}$/.test(v) ? v : undefined);
   const rate = (r: any): Rate | undefined =>
     r && pos(r.value)
-      ? { value: r.value, buy: pos(r.buy), date: str(r.date), source: r.source === 'manual' ? 'manual' : 'auto', fetchedAt: r.fetchedAt ? str(r.fetchedAt) : undefined }
+      ? { value: r.value, buy: pos(r.buy), date: str(r.date), source: r.source === 'manual' ? 'manual' : r.source === 'snapshot' ? 'snapshot' : 'auto', fetchedAt: r.fetchedAt ? str(r.fetchedAt) : undefined }
       : undefined;
   const rates: Rates = {};
   const rUsd = rate((o as any).rates?.USD);
@@ -123,6 +124,7 @@ class Wallet {
 
   async #init() {
     await track(this.#connect());
+    this.#applySnapshot();
     this.refreshRates();
     await this.loadRemote();
     this.loading = false;
@@ -138,6 +140,17 @@ class Wallet {
   }
 
   // ——— cotizaciones ———
+
+  /** Si no hay cotización (o es más vieja que la que trae la app), usamos el último valor conocido. */
+  #applySnapshot() {
+    for (const c of ['USD', 'UVA'] as const) {
+      const cur = this.state.rates[c];
+      const snap = SNAPSHOT[c];
+      const older = cur && cur.source !== 'manual' && Date.parse(snap.date) > Date.parse(cur.date);
+      if (!cur?.value || older) this.state.rates[c] = { ...snap };
+    }
+    this.#persist();
+  }
 
   /** Pide las cotizaciones a internet. Sin force, solo las que están viejas. */
   async refreshRates(force = false, only?: 'USD' | 'UVA') {

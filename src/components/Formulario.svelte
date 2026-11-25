@@ -17,6 +17,7 @@
   const editMov = router.params.mov ? wallet.state.movements.find((m) => m.id === router.params.mov) : undefined;
   const editPlan = router.params.plan ? wallet.state.plans.find((p) => p.id === router.params.plan) : undefined;
   const editing = Boolean(editMov || editPlan);
+  const fromHome = router.params.from === 'inicio';
 
   const initialType: FormType = editPlan
     ? editPlan.type
@@ -188,7 +189,7 @@
         };
         const r = editMov ? await wallet.updateMovement(editMov.id, data) : await wallet.addMovement(data);
         report(r, editMov ? 'Cambios guardados' : type === 'income' ? 'Ingreso guardado' : 'Gasto guardado');
-        router.go(editMov ? 'movimientos' : 'inicio');
+        router.go(editMov && !fromHome ? 'movimientos' : 'inicio');
       } else {
         const data = {
           type,
@@ -217,7 +218,7 @@
     if (editMov) {
       const r = wallet.removeMovement(editMov.id);
       if (r) toasts.show('Movimiento borrado', { label: 'Deshacer', run: () => wallet.restoreMovement(r) });
-      router.go('movimientos');
+      router.go(fromHome ? 'inicio' : 'movimientos');
     } else if (editPlan) {
       const r = wallet.removePlan(editPlan.id);
       if (r) toasts.show('Plan de cuotas borrado', { label: 'Deshacer', run: () => wallet.restorePlan(r) });
@@ -234,8 +235,8 @@
       {#if editing}
         <button type="button" class="btn ghost" onclick={() => (history.length > 1 ? history.back() : router.go('inicio'))}>Cancelar</button>
       {/if}
-      <button class="btn save" type="submit" form="entry-form" aria-disabled={!valid} disabled={saving}>
-        {#if saving}<Spinner /> Guardando{:else}Guardar{/if}
+      <button class="btn save" type="submit" aria-label={saving ? 'Guardando' : 'Guardar'} title="Guardar" form="entry-form" aria-disabled={!valid} disabled={saving}>
+        {#if saving}<Spinner />{:else}<Icon name="check" size={22} />{/if}
       </button>
     </div>
   </div>
@@ -494,7 +495,7 @@
   }
   .savebar h1 { font-size: clamp(24px, 6vw, 34px); }
   .bar-actions { display: flex; gap: 8px; align-items: center; }
-  .save { min-width: 128px; box-shadow: 0 8px 18px -10px var(--cobalt); }
+  .save { width: 48px; min-width: 48px; padding: 0; border-radius: 50%; box-shadow: 0 8px 18px -10px var(--cobalt); }
   .btn[aria-disabled='true'] { opacity: 0.55; }
   .missing { color: var(--negative); font-weight: 600; text-align: center; }
   .types { margin-bottom: 16px; }

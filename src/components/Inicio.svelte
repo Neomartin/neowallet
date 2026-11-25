@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import StackedChart from './StackedChart.svelte';
   import PlanCard from './PlanCard.svelte';
   import Amount from './Amount.svelte';
@@ -119,10 +120,13 @@
       <ul class="rows">
         {#each recent as m (m.id)}
           <li>
-            <button class="row" onclick={() => router.go('nuevo', { mov: m.id })}>
+            <div class="row">
               <span class="r-main"><b>{m.description || m.category}</b><span class="small muted">{m.category} · {dayLabel(m.date)}</span></span>
               <Amount amount={m.amount} currency={m.currency} fx={m.fx} sign={m.kind === 'income' ? '+' : '−'} income={m.kind === 'income'} />
-            </button>
+              <button class="edit" aria-label={'Editar ' + (m.description || m.category)} title="Editar" onclick={() => router.go('nuevo', { mov: m.id, from: 'inicio' })}>
+                <Icon name="edit" size={16} />
+              </button>
+            </div>
           </li>
         {/each}
       </ul>
@@ -172,10 +176,14 @@
   .rows li + li { border-top: 1px solid var(--line); }
   .row {
     width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px;
-    padding: 12px 4px; background: none; border: 0; text-align: left; border-radius: 10px;
+    padding: 10px 0 10px 4px;
   }
-  .row:hover { background: var(--field); }
-  .r-main { display: grid; }
+  .r-main { display: grid; flex: 1; min-width: 0; }
+  .edit {
+    flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%;
+    background: var(--field); color: var(--muted);
+  }
+  .edit:hover { color: var(--cobalt); }
   @media (max-width: 420px) {
     .figures { grid-template-columns: 1fr 1fr; }
     .figures div:last-child { grid-column: span 2; }

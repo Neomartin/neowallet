@@ -186,7 +186,14 @@
     display: grid; justify-items: center; align-content: center; gap: 2px; text-decoration: none;
     color: var(--muted); font-size: 11.5px; font-weight: 600; border-radius: 14px;
   }
-  .tabbar a.active { color: var(--cobalt); }
+  .tabbar a { position: relative; }
+  .tabbar a.active { color: var(--cobalt); font-weight: 800; }
+  .tabbar a:not(.cta) .ico {
+    display: grid; place-items: center; width: 54px; height: 30px; border-radius: 999px; transition: background 0.15s;
+  }
+  .tabbar a.active:not(.cta) .ico { background: var(--cobalt-soft); }
+  .tabbar a.active.cta .ico { outline: 3px solid var(--cobalt-soft); outline-offset: 2px; }
+  .tabbar a.active.cta .lbl { color: var(--cobalt); font-weight: 800; }
   :global(:root[data-theme='dark']) .tabbar a.active { color: #9fb0f6; }
   @media (prefers-color-scheme: dark) { :global(:root:not([data-theme='light'])) .tabbar a.active { color: #9fb0f6; } }
   .tabbar a.cta .ico {
