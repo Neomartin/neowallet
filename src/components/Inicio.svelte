@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Currency } from '../lib/types';
   import Icon from './Icon.svelte';
+  import HeroScene from './HeroScene.svelte';
   import StackedChart from './StackedChart.svelte';
   import Amount from './Amount.svelte';
   import RatesBar from './RatesBar.svelte';
@@ -83,6 +84,8 @@
   const heroColor = { fixed: '#ffffff', variable: 'rgba(255,255,255,.55)', loans: 'var(--s-loans)', cuotas: 'var(--s-cuotas)' };
 </script>
 
+<div class="stage">
+<HeroScene />
 <section class="hero" aria-roledescription="carrusel" aria-label="Resumen por mes">
   <div class="track" bind:this={track} onscroll={onScroll}>
     {#each slides as sl, i (sl.ym)}
@@ -137,6 +140,7 @@
     <button class="hn" aria-label="Mes siguiente" disabled={slide === MONTHS_AHEAD - 1} onclick={() => goSlide(slide + 1)}><Icon name="chevR" size={18} /></button>
   </div>
 </section>
+</div>
 
 <div class="ratesline"><RatesBar /></div>
 
@@ -229,6 +233,7 @@
 </div>
 
 <style>
+  .stage { position: relative; overflow: hidden; border-radius: 30px; padding: 96px 12px 12px; background: light-dark(#4d66d2, #1a2262); box-shadow: var(--shadow); }
   .hero {
     background: var(--cobalt); color: #fff; border-radius: 28px;
     display: grid; gap: 8px; position: relative; overflow: hidden;

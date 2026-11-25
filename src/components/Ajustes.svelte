@@ -7,6 +7,7 @@
   import { normalize, wallet } from '../lib/store.svelte';
   import { toasts } from '../lib/toast.svelte';
   import { currentYM, todayISO } from '../lib/dates';
+  import { theme } from '../lib/theme.svelte';
   import { fmt, parseAmount } from '../lib/format';
   import { installmentsInMonth, movementARS, movementInMonth } from '../lib/calc';
 
@@ -214,6 +215,16 @@
       <button class="btn" type="submit" disabled={!newCat.trim()}>Agregar</button>
     </form>
     <p class="small muted">Quitar una categoría no cambia los movimientos que ya la usan.</p>
+  </section>
+
+  <section class="card">
+    <h2>Apariencia</h2>
+    <div class="seg" role="group" aria-label="Tema">
+      <button aria-pressed={theme.mode === 'auto'} onclick={() => theme.set('auto')}>Automático</button>
+      <button aria-pressed={theme.mode === 'light'} onclick={() => theme.set('light')}>Claro</button>
+      <button aria-pressed={theme.mode === 'dark'} onclick={() => theme.set('dark')}>Oscuro</button>
+    </div>
+    <p class="small muted">Automático sigue la configuración de tu celular o computadora.</p>
   </section>
 
   <section class="card">

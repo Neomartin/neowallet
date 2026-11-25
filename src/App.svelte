@@ -11,6 +11,7 @@
   import Ajustes from './components/Ajustes.svelte';
   import { router, type Route } from './lib/router.svelte';
   import { busy } from './lib/busy.svelte';
+  import { theme } from './lib/theme.svelte';
   import { wallet } from './lib/store.svelte';
 
   const nav: { route: Route; label: string; icon: string }[] = [
@@ -65,6 +66,9 @@
       >
         <Icon name="gear" /><span>Ajustes</span>
       </a>
+      <button class="themebtn" onclick={() => theme.toggle()}>
+        <Icon name={theme.dark ? 'sun' : 'moon'} /><span>{theme.dark ? 'Modo claro' : 'Modo oscuro'}</span>
+      </button>
       <p class="sync small muted">
         {#if busy.active}<Spinner size={16} />{:else}<Icon name="cloud" size={16} />{/if}
         {syncLabel}
@@ -79,6 +83,7 @@
     </a>
     <span class="top-right">
       {#if busy.active}<span class="busy-chip" role="status"><Spinner size={16} label="Sincronizando" /></span>{/if}
+      <button class="icon-btn" aria-label={theme.dark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'} onclick={() => theme.toggle()}><Icon name={theme.dark ? 'sun' : 'moon'} /></button>
       <button class="icon-btn" aria-label="Ajustes" onclick={() => router.go('ajustes')}><Icon name="gear" /></button>
     </span>
   </header>
@@ -221,6 +226,8 @@
     .rail a.active { background: var(--cobalt-soft); color: var(--ink); }
     .rail a.cta { background: var(--cobalt); color: #fff; margin: 6px 0; }
     .rail a.cta:hover { background: var(--cobalt-ink); color: #fff; }
+    .themebtn { display: flex; align-items: center; gap: 12px; padding: 10px; border: 0; border-radius: var(--radius-m); background: none; color: var(--muted); font-weight: 600; font-size: 16px; text-align: left; }
+    .themebtn:hover { background: var(--field); color: var(--ink); }
     .rail-foot { margin-top: auto; display: grid; gap: 10px; }
     .sync { display: flex; gap: 6px; align-items: center; padding: 0 14px; }
     main { padding: 28px 40px 48px; }
