@@ -146,6 +146,11 @@
   /* Si la tarjeta es angosta (celular o dos columnas), los botones son solo iconos. */
   .plan { container-type: inline-size; }
   .actions .lbl { white-space: nowrap; }
+  /* En el celular, "Pagar" también es solo el icono. */
+  @media (max-width: 600px) {
+    .actions .paidbtn { width: 42px; min-height: 42px; padding: 0; justify-content: center; }
+    .actions .paidbtn .lbl { display: none; }
+  }
   @container (max-width: 470px) {
     .actions .btn:not(.paidbtn) { width: 42px; min-height: 42px; padding: 0; justify-content: center; }
     .actions .btn:not(.paidbtn) .lbl { display: none; }

@@ -362,6 +362,10 @@
     flex: none; display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 12px; border-radius: 999px;
     border: 1.5px solid var(--cobalt); background: none; color: var(--cobalt); font-size: 13px; font-weight: 700;
   }
+  @media (max-width: 600px) {
+    .paybtn { width: 36px; padding: 0; justify-content: center; }
+    .paybtn span { display: none; }
+  }
   .paybtn.on { border-color: var(--income); color: var(--income); background: color-mix(in srgb, var(--income) 14%, transparent); }
   .srow {
     width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px;
