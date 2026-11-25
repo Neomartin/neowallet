@@ -84,7 +84,6 @@
 </script>
 
 <div class="herowrap">
-<span class="ring glow" aria-hidden="true"></span>
 <span class="ring" aria-hidden="true"></span>
 <section class="hero" aria-roledescription="carrusel" aria-label="Resumen por mes">
   <div class="track" bind:this={track} onscroll={onScroll}>
@@ -241,7 +240,6 @@
     background: conic-gradient(from var(--a), #3f5cf2 0deg, #6f89ff 70deg, #ffffff 150deg, #8fa4ff 205deg, #3f5cf2 290deg, #3f5cf2 360deg);
     animation: spin 6s linear infinite;
   }
-  .ring.glow { filter: blur(9px); opacity: 0.75; inset: -3px; }
   @keyframes spin { to { --a: 360deg; } }
   @media (prefers-reduced-motion: reduce) { .ring { animation: none; } }
   .herowrap > .hero { position: relative; z-index: 1; }
@@ -259,10 +257,6 @@
   .dots { display: flex; gap: 6px; align-items: center; }
   .dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.35); }
   .dots button.on { width: 20px; border-radius: 4px; background: #fff; }
-  .hero::after {
-    content: ''; position: absolute; right: -60px; top: -80px; width: 260px; height: 260px; border-radius: 50%;
-    background: radial-gradient(circle, rgba(255, 255, 255, 0.16), transparent 70%); pointer-events: none;
-  }
   .month { font-weight: 600; opacity: 0.85; }
   .mname { text-transform: capitalize; }
   .balance { font-size: clamp(36px, 8.5vw, 58px); font-weight: 800; letter-spacing: -0.03em; margin: 0; color: #fff; }
