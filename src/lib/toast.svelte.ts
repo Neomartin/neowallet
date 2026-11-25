@@ -1,7 +1,7 @@
 interface Toast {
   id: number;
   text: string;
-  action?: { label: string; run: () => void };
+  action?: { label: string; run: () => void; /** Nombre de un icono: en pantallas chicas se ve solo el icono. */ icon?: string };
 }
 
 class Toasts {

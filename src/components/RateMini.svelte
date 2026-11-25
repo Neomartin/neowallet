@@ -32,15 +32,16 @@
 <svelte:window onpointerdown={onDoc} onkeydown={onKey} />
 
 <div class="mini" bind:this={root}>
-  <button class="pill {key.toLowerCase()}" class:warn={!r} aria-expanded={open} aria-label="Cotizaciones" onclick={() => (open = !open)}>
+  <button class="pill {key.toLowerCase()}" class:warn={!r} class:loading aria-expanded={open} aria-label="Cotizaciones" onclick={() => (open = !open)}>
     <span class="badge" aria-hidden="true">{key === 'USD' ? '$' : 'UVA'}</span>
     <span class="stack">
       <span class="top">
         <b class="num">{r ? '$ ' + Math.round(r.value).toLocaleString('es-AR') : '—'}</b>
         {#if t}<span class="tr" class:upc={t.up} class:downc={!t.up}><Icon name={t.up ? 'up' : 'down'} size={11} /></span>{/if}
       </span>
-      <span class="when">{#if loading}<Spinner size={9} /> actualizando…{:else}{rateWhen(r)}{/if}</span>
+      <span class="when">{rateWhen(r)}</span>
     </span>
+    {#if loading}<span class="spin" role="status"><Spinner size={18} label="Actualizando" /></span>{/if}
   </button>
 
   {#if open}
@@ -64,6 +65,9 @@
     border: 1px solid color-mix(in srgb, var(--tone) 40%, var(--line)); background: color-mix(in srgb, var(--tone) 12%, var(--surface));
     color: var(--ink); font-size: 12px; white-space: nowrap;
   }
+  .pill { position: relative; }
+  .pill.loading > :not(.spin) { opacity: 0.25; }
+  .spin { position: absolute; inset: 0; display: grid; place-items: center; color: var(--tone); }
   .pill.uva { --tone: light-dark(#6d4bd1, #b69cff); }
   .pill.warn { border-style: dashed; }
   .badge {

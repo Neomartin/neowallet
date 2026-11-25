@@ -85,7 +85,7 @@
     </a>
     <span class="top-right">
       <RateMini />
-      {#if busy.active}<span class="busy-chip" role="status"><Spinner size={16} label="Sincronizando" /></span>{/if}
+      {#if busy.active && wallet.rateStatus.USD !== 'loading' && wallet.rateStatus.UVA !== 'loading'}<span class="busy-chip" role="status"><Spinner size={16} label="Sincronizando" /></span>{/if}
       <button class="icon-btn" aria-label={theme.dark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'} onclick={() => theme.toggle()}><Icon name={theme.dark ? 'sun' : 'moon'} /></button>
       <button class="icon-btn" aria-label="Ajustes" onclick={() => router.go('ajustes')}><Icon name="gear" /></button>
     </span>

@@ -185,7 +185,7 @@ class Wallet {
           })
           .catch(() => {
             this.rateStatus[c] = 'error';
-            if (force) toasts.show(`No se pudo actualizar ${RATE_LOWER[c]}. Se mantiene el último valor.`, { label: 'Reintentar', run: () => this.refreshRates(true, c) });
+            if (force) toasts.show(`No se pudo actualizar ${RATE_LOWER[c]}. Se mantiene el último valor.`, { label: 'Reintentar', icon: 'repeat', run: () => this.refreshRates(true, c) });
           }),
       );
     }

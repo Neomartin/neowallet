@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { toasts } from '../lib/toast.svelte';
 </script>
 
@@ -7,7 +8,9 @@
     <div class="toast">
       <span>{t.text}</span>
       {#if t.action}
-        <button onclick={() => { t.action!.run(); toasts.dismiss(t.id); }}>{t.action.label}</button>
+        <button class:iconic={!!t.action.icon} aria-label={t.action.label} title={t.action.label} onclick={() => { t.action!.run(); toasts.dismiss(t.id); }}>
+          {#if t.action.icon}<Icon name={t.action.icon} size={18} />{/if}<span class="lbl">{t.action.label}</span>
+        </button>
       {/if}
     </div>
   {/each}
@@ -28,6 +31,11 @@
   .toast button {
     border: 0; background: rgba(255, 255, 255, 0.14); color: #fff; font-weight: 700;
     min-height: 38px; padding: 0 14px; border-radius: 999px;
+  }
+  .toast button { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+  @media (max-width: 600px) {
+    .toast button.iconic { width: 40px; min-height: 40px; padding: 0; justify-content: center; }
+    .toast button.iconic .lbl { display: none; }
   }
   @keyframes pop { from { opacity: 0; transform: translateY(8px); } }
 </style>

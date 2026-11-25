@@ -140,6 +140,11 @@
   .lbl { font-size: 13px; color: var(--muted); font-weight: 600; }
   .chip b { font-family: var(--font-display); font-size: 18px; justify-self: end; }
   .when { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; }
+  @media (max-width: 420px) {
+    .chip { padding: 10px 12px; column-gap: 6px; }
+    .lbl { font-size: 12px; }
+    .chip b { font-size: 16px; }
+  }
   .panel { display: grid; gap: 12px; padding: 14px; border-radius: var(--radius-m); background: var(--field); }
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
   .row p { flex: 1 1 220px; }
