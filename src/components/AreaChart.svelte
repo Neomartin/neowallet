@@ -50,7 +50,7 @@
       {#if hasInvest}<path d={area('invest')} class="fill inv" />{/if}
       <path d={line('income')} class="ln inc" />
       <path d={line('expenses')} class="ln exp" />
-      {#if hasInvest}<path d={line('invest')} class="ln inv" />{/if}
+      {#if hasInvest}<path d={line('invest')} class="halo" /><path d={line('invest')} class="ln inv" />{/if}
 
       {#if selIdx >= 0}
         <line x1={x(selIdx)} x2={x(selIdx)} y1={pad.top} y2={pad.top + innerH} class="guide" />
@@ -85,8 +85,9 @@
   .ln { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
   .ln.inc { stroke: var(--s-income); }
   .ln.exp { stroke: var(--s-cuotas); }
-  .ln.inv { stroke: var(--s-invest); }
-  .fill.inv { fill: color-mix(in srgb, var(--s-invest) 18%, transparent); }
+  .ln.inv { stroke: var(--s-invest); stroke-width: 3.5; }
+  .halo { fill: none; stroke: var(--surface); stroke-width: 7; stroke-linejoin: round; stroke-linecap: round; }
+  .fill.inv { fill: color-mix(in srgb, var(--s-invest) 28%, transparent); }
   .dot.inv { fill: var(--s-invest); }
   .guide { stroke: var(--muted); stroke-dasharray: 3 3; }
   .dot { stroke: var(--surface); stroke-width: 2; }

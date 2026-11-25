@@ -256,7 +256,7 @@
   .ratesline { margin-bottom: 16px; }
   .filters { display: grid; gap: 10px; margin-bottom: 18px; }
   @media (min-width: 720px) { .filters { grid-template-columns: auto minmax(0, 1fr); align-items: center; } }
-  .invc { color: var(--s-invest); }
+  .invc { color: light-dark(#b07d00, #ffd84d); }
   .totals.two { grid-template-columns: 1fr 1fr; }
   .ctot { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
   .cat { display: inline-flex; align-items: center; gap: 6px; }
