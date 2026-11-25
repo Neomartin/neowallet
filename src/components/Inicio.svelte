@@ -31,7 +31,9 @@
     const n = Math.max(0, Math.min(MONTHS_AHEAD - 1, i));
     track?.scrollTo({ left: n * (track?.clientWidth ?? 0), behavior: 'smooth' });
   }
-  const next = $derived(projection(wallet.state, now, 6));
+  const RANGES = [6, 12, 24] as const;
+  let range = $state<(typeof RANGES)[number]>(6);
+  const next = $derived(projection(wallet.state, now, range));
   let selected = $state<string | null>(null);
 
   /** Qué tipos de gasto se ven abajo. Vacío = todos. No cambia el gráfico. */
@@ -127,8 +129,13 @@
 <div class="grid">
   <section class="card chart-card">
     <div class="head">
-      <h2>Próximos 6 meses</h2>
+      <h2>Próximos {range} meses</h2>
       <button class="btn ghost small" onclick={() => router.go('proyeccion')}>Ver más</button>
+    </div>
+    <div class="seg range" role="group" aria-label="Cantidad de meses">
+      {#each RANGES as r}
+        <button aria-pressed={range === r} onclick={() => { range = r; selected = null; }}>{r} meses</button>
+      {/each}
     </div>
     <Legend interactive bind:only />
     <StackedChart data={next} height={210} bind:selected current={now} />
@@ -260,6 +267,8 @@
   .rd i.ln.inv { background: var(--s-invest); }
   .rd b { color: var(--ink); }
   .cap { text-transform: capitalize; }
+  .range { margin-bottom: 12px; }
+  .range button { min-height: 36px; font-size: 14px; }
   .sumline { margin: -4px 0 8px; }
   .spend { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .spend li { border-radius: var(--radius-m); background: var(--field); border-left: 5px solid var(--c); }

@@ -130,14 +130,14 @@
       {#if incomeOn && data.some((d) => d.invest > 0)}
         <path d={investPath} class="invest" />
         {#each bars as b}
-          <circle cx={b.cx} cy={y(b.d.invest)} r={compact ? 2.5 : 3.5} class="invest-dot" />
+          <circle cx={b.cx} cy={y(b.d.invest)} r={compact || slot < 22 ? 2 : 3.5} class="invest-dot" />
         {/each}
       {/if}
 
       {#if incomeOn && data.some((d) => d.income > 0)}
         <path d={incomePath} class="income" />
         {#each bars as b}
-          <circle cx={b.cx} cy={y(b.d.income)} r={compact ? 2.5 : 3.5} class="income-dot" />
+          <circle cx={b.cx} cy={y(b.d.income)} r={compact || slot < 22 ? 2 : 3.5} class="income-dot" />
         {/each}
       {/if}
     </svg>
