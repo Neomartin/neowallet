@@ -4,6 +4,7 @@
   import BusyBar from './components/BusyBar.svelte';
   import Spinner from './components/Spinner.svelte';
   import RateMini from './components/RateMini.svelte';
+  import PayDialog from './components/PayDialog.svelte';
   import Inicio from './components/Inicio.svelte';
   import Movimientos from './components/Movimientos.svelte';
   import Formulario from './components/Formulario.svelte';
@@ -14,6 +15,7 @@
   import { busy } from './lib/busy.svelte';
   import { theme } from './lib/theme.svelte';
   import { wallet } from './lib/store.svelte';
+  import { pay } from './lib/pay.svelte';
 
   const nav: { route: Route; label: string; icon: string }[] = [
     { route: 'inicio', label: 'Inicio', icon: 'home' },
@@ -38,6 +40,10 @@
 </script>
 
 <BusyBar />
+
+{#if pay.paying}
+  <PayDialog plan={pay.paying.plan} ym={pay.paying.ym} onconfirm={(a, c) => pay.confirm(a, c)} onclose={() => pay.close()} />
+{/if}
 
 <div class="shell">
   <aside class="rail">

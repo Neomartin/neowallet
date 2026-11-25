@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { Currency } from '../lib/types';
+  import type { Currency, Plan } from '../lib/types';
+  import { pay } from '../lib/pay.svelte';
   import Icon from './Icon.svelte';
   import StackedChart from './StackedChart.svelte';
   import Amount from './Amount.svelte';
@@ -58,7 +59,7 @@
   const LIMIT = 5;
   const month = $derived(selected ?? now);
 
-  type Item = { id: string; kind: string; grp: 'expense' | 'income' | 'invest'; title: string; sub: string; ars: number; amount: number; currency?: Currency; fx?: number; mov?: string; plan?: string };
+  type Item = { id: string; kind: string; grp: 'expense' | 'income' | 'invest'; title: string; sub: string; ars: number; amount: number; currency?: Currency; fx?: number; mov?: string; plan?: string; planObj?: Plan; paid?: boolean };
   const items = $derived.by<Item[]>(() => {
     const out: Item[] = [];
     for (const m of wallet.state.movements) {
@@ -82,10 +83,10 @@
       out.push({
         id: e.plan.id, kind: e.plan.type === 'prestamo' ? 'loans' : 'cuotas', grp: 'expense', title: e.plan.description || 'Cuota',
         sub: (e.plan.type === 'prestamo' ? 'Préstamo' : e.plan.category) + (e.plan.card ? ' · ' + e.plan.card : '') + ` · cuota ${e.number} de ${e.plan.installments}`,
-        ars: e.amount, amount: e.original, currency: e.plan.currency, fx: e.plan.fx, plan: e.plan.id,
+        ars: e.amount, amount: e.original, currency: e.plan.currency, fx: e.plan.fx, plan: e.plan.id, planObj: e.plan, paid: pay.isPaid(e.plan, month),
       });
     }
-    return out.sort((a, b) => b.ars - a.ars);
+    return out.sort((a, b) => b.ars - a.ars).sort((a, b) => Number(!!a.paid) - Number(!!b.paid));
   });
   /** Sin selección se ven los gastos; al tocar Ingresos o Inversión se listan esos movimientos. */
   const filtered = $derived(only.length ? items.filter((i) => only.includes(i.kind)) : items.filter((i) => i.grp === 'expense'));
@@ -224,11 +225,16 @@
       </p>
       <ul class="spend">
         {#each shown as i (i.kind + i.id)}
-          <li style:--c={colorOf(i.kind)}>
+          <li style:--c={colorOf(i.kind)} class:paid={i.paid}>
             <button class="srow" onclick={() => router.go(i.plan ? 'cuotas' : 'nuevo', i.mov ? { mov: i.mov, from: 'inicio' } : {})}>
-              <span class="r-main"><b>{i.title}</b><span class="small muted">{i.sub}</span></span>
+              <span class="r-main"><b>{i.title}</b><span class="small muted">{i.sub}{i.paid ? ' · pagada' : ''}</span></span>
               <Amount amount={i.amount} currency={i.currency} fx={i.fx} sign={i.grp === 'income' ? '+' : i.grp === 'invest' ? '' : '−'} income={i.grp === 'income'} />
             </button>
+            {#if i.planObj}
+              <button class="paybtn" class:on={i.paid} aria-pressed={i.paid} aria-label={i.paid ? 'Quitar la marca de pagada' : 'Pagar esta cuota'} onclick={() => pay.request(i.planObj!, month)}>
+                <Icon name="check" size={16} /><span>{i.paid ? 'Pagada' : 'Pagar'}</span>
+              </button>
+            {/if}
           </li>
         {/each}
       </ul>
@@ -348,7 +354,15 @@
   .range button { min-height: 36px; font-size: 14px; }
   .sumline { margin: -4px 0 8px; }
   .spend { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  .spend li { border-radius: var(--radius-m); background: var(--field); border-left: 5px solid var(--c); }
+  .spend li { border-radius: var(--radius-m); background: var(--field); border-left: 5px solid var(--c); display: flex; align-items: center; padding-right: 10px; }
+  .spend li .srow { flex: 1; min-width: 0; width: auto; }
+  .spend li.paid .srow { opacity: 0.5; }
+  .spend li.paid b { text-decoration: line-through; text-decoration-thickness: 1px; }
+  .paybtn {
+    flex: none; display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 12px; border-radius: 999px;
+    border: 1.5px solid var(--cobalt); background: none; color: var(--cobalt); font-size: 13px; font-weight: 700;
+  }
+  .paybtn.on { border-color: var(--income); color: var(--income); background: color-mix(in srgb, var(--income) 14%, transparent); }
   .srow {
     width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px;
     padding: 12px 14px; background: none; border: 0; text-align: left; border-radius: var(--radius-m);

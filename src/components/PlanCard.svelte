@@ -147,7 +147,7 @@
   .plan { container-type: inline-size; }
   .actions .lbl { white-space: nowrap; }
   @container (max-width: 470px) {
-    .actions .btn { width: 42px; min-height: 42px; padding: 0; justify-content: center; }
-    .actions .lbl { display: none; }
+    .actions .btn:not(.paidbtn) { width: 42px; min-height: 42px; padding: 0; justify-content: center; }
+    .actions .btn:not(.paidbtn) .lbl { display: none; }
   }
 </style>

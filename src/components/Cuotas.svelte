@@ -1,6 +1,6 @@
 <script lang="ts">
   import PlanCard from './PlanCard.svelte';
-  import PayDialog from './PayDialog.svelte';
+  import { pay } from '../lib/pay.svelte';
   import { toARS } from '../lib/rates';
   import { installmentNumber, installmentsInMonth, planLastMonth, planProgress } from '../lib/calc';
   import Icon from './Icon.svelte';
@@ -67,43 +67,8 @@
 
   /** Mes que se mira en cada tarjeta de la lista "Todas hacia adelante". */
   const listView = $derived(only || now);
-  const isPaid = (p: Plan, ym: string) => !!p.paidMonths?.includes(ym) && installmentNumber(p, ym) > 0;
+  const isPaid = (p: Plan, ym: string) => pay.isPaid(p, ym);
   const byPaid = (a: boolean, b: boolean) => Number(a) - Number(b);
-
-  /** Cuota que se está pagando (abre el diálogo). */
-  let paying = $state<{ plan: Plan; ym: string } | null>(null);
-
-  function onPayClick(p: Plan, ym: string) {
-    if (isPaid(p, ym)) {
-      wallet.unmarkPaid(p.id, ym);
-      toasts.show('Se quitó la marca de pagada', { label: 'Deshacer', icon: 'repeat', run: () => wallet.markPaid(p.id, ym, p.paidAmounts?.[ym]) });
-    } else {
-      paying = { plan: p, ym };
-    }
-  }
-
-  function confirmPay(amount: number, carry: boolean) {
-    if (!paying) return;
-    const { plan: p, ym } = paying;
-    paying = null;
-    wallet.markPaid(p.id, ym, amount);
-    const missing = Math.round((p.installmentAmount - amount) * 100) / 100;
-    if (!(carry && missing > 0)) {
-      toasts.show(`Cuota de ${monthName(ym)} marcada como pagada`, { label: 'Deshacer', icon: 'repeat', run: () => wallet.unmarkPaid(p.id, ym) });
-      return;
-    }
-    const title = p.description || (p.type === 'prestamo' ? 'Préstamo' : 'Cuota');
-    void wallet.addPlan({
-      type: p.type, description: `Refinanciado · ${title}`, category: p.category, principal: missing, installments: 1,
-      installmentAmount: missing, currency: p.currency, fx: p.fx, firstMonth: addMonths(ym, 1), date: todayISO(),
-      card: p.card, note: `Faltante de la cuota ${installmentNumber(p, ym)} de ${monthName(ym)}`,
-    }, true);
-    const created = wallet.state.plans.at(-1);
-    toasts.show(`Pago registrado. El faltante pasó a ${monthName(addMonths(ym, 1))}`, {
-      label: 'Deshacer', icon: 'repeat',
-      run: () => { wallet.unmarkPaid(p.id, ym); if (created) wallet.removePlan(created.id); },
-    });
-  }
 
   function remove(p: Plan) {
     const r = wallet.removePlan(p.id);
@@ -173,7 +138,7 @@
   {#if monthEntries.length}
     <div class="list">
       {#each monthEntries as e (e.plan.id)}
-        <PlanCard plan={e.plan} at={month} ontogglepaid={() => onPayClick(e.plan, month)} onedit={() => router.go('nuevo', { plan: e.plan.id })} ondelete={() => remove(e.plan)} />
+        <PlanCard plan={e.plan} at={month} ontogglepaid={() => pay.request(e.plan, month)} onedit={() => router.go('nuevo', { plan: e.plan.id })} ondelete={() => remove(e.plan)} />
       {/each}
     </div>
   {:else}
@@ -183,7 +148,7 @@
   {#if only}<p class="small muted onlynote">Las que se pagan en <b class="cap">{monthName(only)}</b>: {list.length}.</p>{/if}
   <div class="list">
     {#each list as p (p.id)}
-      <PlanCard plan={p} at={only || undefined} ontogglepaid={() => onPayClick(p, listView)} onedit={() => router.go('nuevo', { plan: p.id })} ondelete={() => remove(p)} />
+      <PlanCard plan={p} at={only || undefined} ontogglepaid={() => pay.request(p, listView)} onedit={() => router.go('nuevo', { plan: p.id })} ondelete={() => remove(p)} />
     {/each}
   </div>
 {:else}
@@ -194,10 +159,6 @@
       <button class="btn ghost small" onclick={() => router.go('nuevo', { type: 'prestamo' })}>Cargar préstamo</button>
     </div>
   </div>
-{/if}
-
-{#if paying}
-  <PayDialog plan={paying.plan} ym={paying.ym} onconfirm={confirmPay} onclose={() => (paying = null)} />
 {/if}
 
 <style>
