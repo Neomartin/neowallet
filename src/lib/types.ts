@@ -125,6 +125,8 @@ export interface MonthSummary {
   expenses: number;
   /** Plata que se destina a inversiones ese mes (no cuenta como gasto). */
   invest: number;
+  /** Cuotas y préstamos de ese mes que marcaste como pagados, en pesos (con lo pagado si fue parcial). */
+  paid: number;
   balance: number;
 }
 

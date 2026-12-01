@@ -104,7 +104,7 @@ export function movementInMonth(m: Movement, ym: YM): boolean {
 }
 
 export function summarize(state: WalletState, ym: YM): MonthSummary {
-  let income = 0, fixed = 0, variable = 0, cuotas = 0, loans = 0, invest = 0;
+  let income = 0, fixed = 0, variable = 0, cuotas = 0, loans = 0, invest = 0, paid = 0;
   for (const m of state.movements) {
     if (!movementInMonth(m, ym)) continue;
     const v = movementARS(m, state.rates);
@@ -116,6 +116,10 @@ export function summarize(state: WalletState, ym: YM): MonthSummary {
   for (const e of installmentsInMonth(state.plans, ym, state.rates)) {
     if (e.plan.type === 'prestamo') loans += e.amount;
     else cuotas += e.amount;
+    if (e.plan.paidMonths?.includes(ym)) {
+      const partial = e.plan.paidAmounts?.[ym];
+      paid += partial !== undefined ? toARS(partial, e.plan.currency, e.plan.fx, state.rates) : e.amount;
+    }
   }
   const expenses = fixed + variable + cuotas + loans;
   return {
@@ -127,6 +131,7 @@ export function summarize(state: WalletState, ym: YM): MonthSummary {
     loans: round2(loans),
     expenses: round2(expenses),
     invest: round2(invest),
+    paid: round2(paid),
     balance: round2(income - expenses),
   };
 }

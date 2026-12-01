@@ -68,7 +68,7 @@ export function sampleState(): WalletState {
       {
         id: 'p1', type: 'cuotas', description: 'Heladera no frost', category: 'Hogar',
         principal: 1080000, installments: 12, installmentAmount: fixedInstallment(1080000, 12),
-        firstMonth: addMonths(now, -4), date: d(addMonths(now, -5), 20), card: 'Visa',
+        firstMonth: addMonths(now, -4), date: d(addMonths(now, -5), 20), card: 'Visa', paidMonths: [now, addMonths(now, 1)],
       },
       {
         id: 'p2', type: 'cuotas', description: 'Notebook', category: 'Tecnología',
@@ -81,7 +81,7 @@ export function sampleState(): WalletState {
         firstMonth: now, date: d(prev, 28),
       },
       {
-        id: 'p4', type: 'prestamo', description: 'Préstamo personal', category: 'Préstamos', lender: 'Naranja X',
+        id: 'p4', type: 'prestamo', description: 'Préstamo personal', category: 'Préstamos', lender: 'Naranja X', paidMonths: [now],
         principal: 2000000, installments: 18, rate: 62, installmentAmount: frenchInstallment(2000000, 62, 18),
         firstMonth: addMonths(now, -7), date: d(addMonths(now, -8), 3),
       },

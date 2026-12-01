@@ -17,7 +17,7 @@
       <span class="lg plain"><span class="dot" style:background={s.color}></span>{s.label}</span>
     {/if}
   {/each}
-  {#each [{ key: 'income', label: 'Ingresos', cls: '' }, { key: 'invest', label: 'Inversión', cls: 'inv' }] as s (s.key)}
+  {#each [{ key: 'income', label: 'Ingresos', cls: '' }, { key: 'invest', label: 'Inversión', cls: 'inv' }, { key: 'paid', label: 'Pagado', cls: 'paid' }] as s (s.key)}
     {#if interactive}
       <button type="button" class="lg" aria-pressed={only.includes(s.key)} onclick={() => toggle(s.key)}>
         <span class="dot line {s.cls}"></span>{s.label}
@@ -42,5 +42,6 @@
   .dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
   .dot.line { height: 4px; width: 14px; border-radius: 2px; background: var(--s-income); }
   .dot.line.inv { background: var(--s-invest); }
+  .dot.line.paid { background: var(--s-paid); }
   .reset { min-height: 38px; padding: 0 8px; border: 0; background: none; color: var(--cobalt); font-weight: 700; font-size: 14px; }
 </style>

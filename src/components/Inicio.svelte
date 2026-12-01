@@ -89,7 +89,7 @@
     return out.sort((a, b) => b.ars - a.ars).sort((a, b) => Number(!!a.paid) - Number(!!b.paid));
   });
   /** Sin selección se ven los gastos; al tocar Ingresos o Inversión se listan esos movimientos. */
-  const filtered = $derived(only.length ? items.filter((i) => only.includes(i.kind)) : items.filter((i) => i.grp === 'expense'));
+  const filtered = $derived(only.length ? items.filter((i) => only.includes(i.kind) || (i.paid && only.includes('paid'))) : items.filter((i) => i.grp === 'expense'));
   const GRP = { expense: 'Gastos', income: 'Ingresos', invest: 'Inversión' } as const;
   const groups = $derived(
     (['expense', 'income', 'invest'] as const)
@@ -201,6 +201,7 @@
         <span class="rd-list">
           <span class="rd">Gastos totales <b class="num">{fmt(sel.expenses)}</b></span>
           <span class="rd"><i class="ln"></i>Ingresos <b class="num">{fmt(sel.income)}</b></span>
+          {#if sel.paid > 0}<span class="rd"><i class="ln paid"></i>Pagado <b class="num">{fmt(sel.paid)}</b></span>{/if}
           {#if sel.invest > 0}<span class="rd"><i class="ln inv"></i>Inversión <b class="num">{fmt(sel.invest)}</b></span>{/if}
         </span>
       {:else}
@@ -348,6 +349,7 @@
   .rd i { width: 10px; height: 10px; border-radius: 3px; }
   .rd i.ln { height: 4px; width: 12px; background: var(--s-income); }
   .rd i.ln.inv { background: var(--s-invest); }
+  .rd i.ln.paid { background: var(--s-paid); }
   .rd b { color: var(--ink); }
   .cap { text-transform: capitalize; }
   .range { margin-bottom: 12px; }

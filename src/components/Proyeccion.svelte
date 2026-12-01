@@ -108,6 +108,7 @@
       <dl class="break">
         <div><dt>Ingresos</dt><dd class="num inc">{fmt(sel.income)}</dd></div>
         {#if sel.invest > 0}<div><dt><span class="dot" style:background="var(--s-invest)"></span>Inversión</dt><dd class="num">{fmt(sel.invest)}</dd></div>{/if}
+        {#if sel.paid > 0}<div><dt><span class="dot" style:background="var(--s-paid)"></span>Pagado</dt><dd class="num">{fmt(sel.paid)}</dd></div>{/if}
         {#each SERIES as s (s.key)}
           <div><dt><span class="dot" style:background={s.color}></span>{s.label}</dt><dd class="num">{fmt(sel[s.key])}</dd></div>
         {/each}

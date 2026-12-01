@@ -71,6 +71,17 @@
     bars.map((b, i) => `${i ? 'L' : 'M'}${b.cx.toFixed(1)},${y(b.d.income).toFixed(1)}`).join(''),
   );
 
+  /** Lo marcado como pagado: línea con área hasta la base. */
+  const hasPaid = $derived(data.some((d) => d.paid > 0));
+  const paidPath = $derived(
+    bars.map((b, i) => `${i ? 'L' : 'M'}${b.cx.toFixed(1)},${y(b.d.paid).toFixed(1)}`).join(''),
+  );
+  const paidArea = $derived(
+    bars.length
+      ? `${paidPath}L${bars[bars.length - 1].cx.toFixed(1)},${y(0).toFixed(1)}L${bars[0].cx.toFixed(1)},${y(0).toFixed(1)}Z`
+      : '',
+  );
+
   const investPath = $derived(
     bars.map((b, i) => `${i ? 'L' : 'M'}${b.cx.toFixed(1)},${y(b.d.invest).toFixed(1)}`).join(''),
   );
@@ -147,6 +158,15 @@
         </g>
       {/each}
 
+      {#if hasPaid}
+        <path d={paidArea} class="paid-area" />
+        <path d={paidPath} class="invest-halo" />
+        <path d={paidPath} class="paid" />
+        {#each bars as b}
+          {#if b.d.paid > 0}<circle cx={b.cx} cy={y(b.d.paid)} r={compact || slot < 22 ? 2 : 3.5} class="paid-dot" />{/if}
+        {/each}
+      {/if}
+
       {#if incomeOn && data.some((d) => d.invest > 0)}
         <path d={investPath} class="invest-halo" />
         <path d={investPath} class="invest" />
@@ -181,5 +201,8 @@
   .invest-halo { fill: none; stroke: var(--surface); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
   .invest { fill: none; stroke: var(--s-invest); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
   .invest-dot { fill: var(--s-invest); stroke: var(--surface); stroke-width: 2.5; pointer-events: none; }
+  .paid-area { fill: var(--s-paid); fill-opacity: 0.18; pointer-events: none; }
+  .paid { fill: none; stroke: var(--s-paid); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
+  .paid-dot { fill: var(--s-paid); stroke: var(--surface); stroke-width: 2.5; pointer-events: none; }
   .income-dot { fill: var(--surface); stroke: var(--s-income); stroke-width: 2; pointer-events: none; }
 </style>
