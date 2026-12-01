@@ -19,13 +19,16 @@
   /** Si hay un mes elegido, la lista muestra solo lo que se paga en ese mes. */
   let only = $state('');
   let kind = $state<'all' | 'cuotas' | 'prestamo'>('all');
+  /** "unpaid" deja solo las cuotas que vencen en el mes mirado y todavía no se marcaron como pagadas. */
+  let payment = $state<'all' | 'unpaid'>('all');
 
   const withProg = $derived(wallet.state.plans.map((p) => ({ p, prog: planProgress(p, now) })));
   const list = $derived(
     withProg
       .filter(({ p, prog }) =>
         (kind === 'all' || p.type === kind) &&
-        (only ? installmentNumber(p, only) > 0 : view === 'all' || (view === 'active' ? !prog.finished : prog.finished)),
+        (only ? installmentNumber(p, only) > 0 : view === 'all' || (view === 'active' ? !prog.finished : prog.finished)) &&
+        (payment === 'all' || isUnpaid(p, listView)),
       )
       .sort((a, b) => diffMonths(b.prog.lastMonth, a.prog.lastMonth))
       .map(({ p }) => p)
@@ -53,6 +56,7 @@
       .filter((e) => kind === 'all' || e.plan.type === kind)
       .reduce((s, e) => s + e.amount, 0),
   );
+  const shownEntries = $derived(payment === 'unpaid' ? monthEntries.filter((e) => !isPaid(e.plan, month)) : monthEntries);
   const lastInMonth = $derived(monthEntries.filter((e) => e.number === e.plan.installments));
   const delta = $derived(monthTotal - prevTotal);
   const monthRemaining = $derived(
@@ -69,6 +73,8 @@
   /** Mes que se mira en cada tarjeta de la lista "Todas hacia adelante". */
   const listView = $derived(only || now);
   const isPaid = (p: Plan, ym: string) => pay.isPaid(p, ym);
+  /** Tiene cuota en ese mes y todavía no se pagó. */
+  const isUnpaid = (p: Plan, ym: string) => installmentNumber(p, ym) > 0 && !isPaid(p, ym);
   const byPaid = (a: boolean, b: boolean) => Number(a) - Number(b);
 
   async function remove(p: Plan) {
@@ -122,6 +128,10 @@
     <button aria-pressed={kind === 'cuotas'} onclick={() => (kind = 'cuotas')}>Compras</button>
     <button aria-pressed={kind === 'prestamo'} onclick={() => (kind = 'prestamo')}>Préstamos</button>
   </div>
+  <div class="seg" role="group" aria-label="Pago">
+    <button aria-pressed={payment === 'all'} onclick={() => (payment = 'all')}>Todas</button>
+    <button aria-pressed={payment === 'unpaid'} onclick={() => (payment = 'unpaid')}>Sin pagar</button>
+  </div>
 </div>
 
 {#if mode === 'mes'}
@@ -141,14 +151,14 @@
   {#if lastInMonth.length}
     <p class="small ending">Terminás de pagar {lastInMonth.map((e) => e.plan.description || 'un plan').join(', ')}.</p>
   {/if}
-  {#if monthEntries.length}
+  {#if shownEntries.length}
     <div class="list">
-      {#each monthEntries as e (e.plan.id)}
+      {#each shownEntries as e (e.plan.id)}
         <PlanCard plan={e.plan} at={month} ontogglepaid={() => pay.request(e.plan, month)} onedit={() => router.go('nuevo', { plan: e.plan.id })} ondelete={() => remove(e.plan)} />
       {/each}
     </div>
   {:else}
-    <div class="empty"><p>No hay cuotas ni préstamos para pagar en {monthName(month)}.</p></div>
+    <div class="empty"><p>{payment === 'unpaid' && monthEntries.length ? `Ya pagaste todo lo de ${monthName(month)}.` : `No hay cuotas ni préstamos para pagar en ${monthName(month)}.`}</p></div>
   {/if}
 {:else if list.length}
   {#if only}<p class="small muted onlynote">Las que se pagan en <b class="cap">{monthName(only)}</b>: {list.length}.</p>{/if}
@@ -159,7 +169,7 @@
   </div>
 {:else}
   <div class="empty">
-    <p>{only ? `No hay cuotas ni préstamos que se paguen en ${monthName(only)}.` : view === 'done' ? 'Todavía no terminaste de pagar ningún plan.' : 'No hay cuotas ni préstamos para mostrar.'}</p>
+    <p>{payment === 'unpaid' ? `No hay cuotas sin pagar en ${monthName(listView)}.` : only ? `No hay cuotas ni préstamos que se paguen en ${monthName(only)}.` : view === 'done' ? 'Todavía no terminaste de pagar ningún plan.' : 'No hay cuotas ni préstamos para mostrar.'}</p>
     <div class="btns">
       <button class="btn small" onclick={() => router.go('nuevo', { type: 'cuotas' })}>Cargar compra en cuotas</button>
       <button class="btn ghost small" onclick={() => router.go('nuevo', { type: 'prestamo' })}>Cargar préstamo</button>
