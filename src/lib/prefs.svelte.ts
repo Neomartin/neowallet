@@ -1,4 +1,6 @@
-/** Preferencias de este dispositivo (no se sincronizan). */
+import { notifySettingsChanged } from './settingsSync';
+
+/** Preferencias. Se guardan en este dispositivo y, con sesión iniciada, también en tu cuenta. */
 export type RateKey = 'USD' | 'UVA';
 const KEY = 'neowallet:headerRate';
 
@@ -14,13 +16,15 @@ class Prefs {
   /** Qué cotización se ve en el encabezado. */
   headerRate = $state<RateKey>(read());
 
-  setHeaderRate(k: RateKey) {
+  /** `silent`: el valor viene de la cuenta, así que no hay que volver a subirlo. */
+  setHeaderRate(k: RateKey, opts: { silent?: boolean } = {}) {
     this.headerRate = k;
     try {
       localStorage.setItem(KEY, k);
     } catch {
       /* sin almacenamiento */
     }
+    if (!opts.silent) notifySettingsChanged();
   }
 }
 

@@ -1,4 +1,6 @@
-/** Tema de la app: automático (sigue al sistema), claro u oscuro. Se guarda en este dispositivo. */
+import { notifySettingsChanged } from './settingsSync';
+
+/** Tema de la app: automático (sigue al sistema), claro u oscuro. Se guarda en este dispositivo y, con sesión, en tu cuenta. */
 export type ThemeMode = 'auto' | 'light' | 'dark';
 
 const KEY = 'neowallet:theme';
@@ -37,7 +39,8 @@ class Theme {
     }
   }
 
-  set(mode: ThemeMode) {
+  /** `silent`: el valor viene de la cuenta, así que no hay que volver a subirlo. */
+  set(mode: ThemeMode, opts: { silent?: boolean } = {}) {
     this.mode = mode;
     try {
       if (mode === 'auto') localStorage.removeItem(KEY);
@@ -46,6 +49,7 @@ class Theme {
       /* sin almacenamiento */
     }
     this.apply();
+    if (!opts.silent) notifySettingsChanged();
   }
 
   /** Alterna entre claro y oscuro respecto de lo que se está viendo. */

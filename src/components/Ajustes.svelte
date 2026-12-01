@@ -4,6 +4,8 @@
   import Spinner from './Spinner.svelte';
   import { track } from '../lib/busy.svelte';
   import { apiBase, DEFAULT_API, inClaude as runsInClaude, setApiBase } from '../lib/config';
+  import { auth } from '../lib/auth.svelte';
+  import { router } from '../lib/router.svelte';
   import { normalize, wallet } from '../lib/store.svelte';
   import { toasts } from '../lib/toast.svelte';
   import { confirmDialog } from '../lib/confirm.svelte';
@@ -128,7 +130,7 @@
       const n = `${parsed.movements.length} movimientos y ${parsed.plans.length} planes de cuotas`;
       const r = await wallet.replaceAll(parsed);
       importText = '';
-      toasts.show(r === 'failed' ? `Restaurado en este dispositivo (${n}). No se pudo subir todo a la API.` : `Restaurado: ${n}`);
+      toasts.show(r === 'failed' ? `Restaurado en este dispositivo (${n}). No se pudo subir todo a tu cuenta.` : `Restaurado: ${n}`);
     } finally {
       importing = false;
     }
@@ -158,6 +160,8 @@
       toasts.show('La URL tiene que empezar con https://');
       return;
     }
+    // Una sesión es de un servidor: si cambia la URL, la sesión anterior ya no sirve.
+    if (url !== apiBase() && auth.authed) auth.expire();
     setApiBase(url);
     testing = true;
     try {
@@ -166,11 +170,30 @@
         toasts.show('API desactivada. Los datos quedan en este dispositivo.');
         return;
       }
+      if (!auth.authed) {
+        toasts.show('URL guardada. Iniciá sesión para conectarte.');
+        return;
+      }
       const ok = await wallet.loadRemote();
-      toasts.show(ok ? 'Conectado a la API' : 'No se pudo conectar. Revisá la URL y que tengas internet.');
+      toasts.show(ok ? 'Conectado a tu cuenta' : 'No se pudo conectar. Revisá la URL y que tengas internet.');
     } finally {
       testing = false;
     }
+  }
+
+  async function signOut() {
+    const n = wallet.pending;
+    const ok = await confirmDialog.ask({
+      title: '¿Cerrar sesión?',
+      message: n
+        ? `Tenés ${n} cambios sin subir que se pierden al cerrar sesión.`
+        : 'Tus datos siguen guardados en tu cuenta. Este dispositivo queda sin ellos.',
+      confirmLabel: 'Cerrar sesión',
+      danger: n > 0,
+    });
+    if (!ok) return;
+    await track(wallet.signOut());
+    router.go('inicio');
   }
 
   async function onFile(e: Event) {
@@ -182,6 +205,35 @@
 <h1 class="title">Ajustes</h1>
 
 <div class="grid">
+  {#if !inClaude && apiBase()}
+    <section class="card">
+      <h2>Cuenta</h2>
+      {#if auth.user}
+        <div class="who">
+          {#if auth.user.picture}
+            <img class="avatar" src={auth.user.picture} alt="" referrerpolicy="no-referrer" width="44" height="44" />
+          {:else}
+            <span class="avatar initial" aria-hidden="true">{(auth.user.name || auth.user.email).slice(0, 1).toUpperCase()}</span>
+          {/if}
+          <div class="whoinfo">
+            <b>{auth.user.name || auth.user.email}</b>
+            {#if auth.user.name}<span class="small muted">{auth.user.email}</span>{/if}
+            <span class="small muted">{[auth.user.hasPassword && 'Email y contraseña', auth.user.hasGoogle && 'Google'].filter(Boolean).join(' · ')}</span>
+          </div>
+        </div>
+        <p class="muted">Tus movimientos, cuotas, tarjetas, categorías, cotizaciones y preferencias se guardan en tu cuenta.</p>
+        <div class="btns">
+          <button class="btn ghost" onclick={signOut}>Cerrar sesión</button>
+        </div>
+      {:else}
+        <p class="muted">Estás usando NeoWallet sin cuenta: los datos quedan solo en este navegador. Con una cuenta los ves desde cualquier dispositivo y no los perdés si borrás los datos del navegador.</p>
+        <div class="btns">
+          <button class="btn" onclick={() => auth.setGuest(false)}>Iniciar sesión o crear cuenta</button>
+        </div>
+      {/if}
+    </section>
+  {/if}
+
   <section class="card">
     <h2>Cotizaciones</h2>
     <p class="muted">El dólar blue se toma de DolarApi y la UVA de ArgentinaDatos (datos del BCRA). Se actualizan solas al abrir la app; tocá una para actualizarla o cargarla a mano.</p>
@@ -190,7 +242,7 @@
 
   <section class="card">
     <h2>Conexión con la API</h2>
-    <p class="muted">Los movimientos y los planes de cuotas se guardan en esta API cada vez que cargás, editás o borrás algo. Si no hay conexión, quedan en este dispositivo y se suben después.</p>
+    <p class="muted">Con la sesión iniciada, lo que cargás, editás o borrás se guarda en tu cuenta en el momento. Si no hay conexión, queda en este dispositivo y se sube después.</p>
     <form class="api" onsubmit={connect}>
       <label class="field">
         <span>URL base</span>
@@ -208,7 +260,7 @@
       </div>
     </form>
     <p class="small status" class:err={wallet.apiStatus === 'error'}>
-      {#if wallet.apiStatus === 'ok'}Conectada.{:else if wallet.apiStatus === 'error'}Sin conexión con la API.{:else if wallet.apiStatus === 'loading'}<Spinner size={14} /> Conectando…{:else if runsInClaude()}Desactivada en la página de Claude, que bloquea las conexiones a otros sitios. Funciona en GitHub Pages o en tu computadora.{:else}Desactivada: solo se guarda en este dispositivo.{/if}
+      {#if wallet.apiStatus === 'ok'}Conectada.{:else if wallet.apiStatus === 'error'}Sin conexión con la API.{:else if wallet.apiStatus === 'loading'}<Spinner size={14} /> Conectando…{:else if runsInClaude()}Desactivada en la página de Claude, que bloquea las conexiones a otros sitios. Funciona en GitHub Pages o en tu computadora.{:else if apiBase() && !auth.authed}Sin sesión: iniciá sesión para guardar en tu cuenta.{:else}Desactivada: solo se guarda en este dispositivo.{/if}
       {#if wallet.pending} {wallet.pending} cambios sin subir.{/if}
     </p>
   </section>
@@ -267,7 +319,7 @@
       <input class="input" inputmode="decimal" placeholder="Límite en pesos (opcional)" bind:value={newLimit} aria-label="Límite" />
       <button class="btn" type="submit" disabled={!newCard.trim()}>Agregar tarjeta</button>
     </form>
-    <p class="small muted">Las tarjetas se guardan solo en este dispositivo (no en la API). Quitar una no cambia los gastos que ya la usan.</p>
+    <p class="small muted">Con la sesión iniciada, las tarjetas se guardan en tu cuenta; sin cuenta, solo en este dispositivo. Quitar una no cambia los gastos que ya la usan.</p>
   </section>
 
   <section class="card">
@@ -275,6 +327,8 @@
     <p class="muted">
       {#if wallet.sync === 'synced' || wallet.sync === 'saving'}
         Se guardan en tu cuenta de Claude, privados: solo vos los ves, desde cualquier dispositivo.
+      {:else if auth.authed}
+        Se guardan en tu cuenta de NeoWallet, privados: solo vos los ves, desde cualquier dispositivo donde inicies sesión. Hacé una copia de vez en cuando por las dudas.
       {:else}
         Se guardan en este navegador. Hacé una copia de vez en cuando para no perderlos.
       {/if}
@@ -339,6 +393,11 @@
   .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
   .err { color: var(--negative); }
   .api { display: grid; gap: 12px; }
+  .who { display: flex; align-items: center; gap: 12px; }
+  .whoinfo { display: grid; gap: 2px; min-width: 0; }
+  .whoinfo b, .whoinfo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; }
+  .avatar.initial { display: grid; place-items: center; background: var(--cobalt-soft); color: var(--cobalt); font-weight: 800; font-size: 18px; }
   .status { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--muted); }
   .status.err { color: var(--negative); }
   textarea.input { min-height: 90px; resize: vertical; font-family: ui-monospace, monospace; font-size: 14px; }

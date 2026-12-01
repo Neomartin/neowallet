@@ -12,6 +12,8 @@
   import Cuotas from './components/Cuotas.svelte';
   import Proyeccion from './components/Proyeccion.svelte';
   import Ajustes from './components/Ajustes.svelte';
+  import Login from './components/Login.svelte';
+  import { auth } from './lib/auth.svelte';
   import { router, type Route } from './lib/router.svelte';
   import { busy } from './lib/busy.svelte';
   import { theme } from './lib/theme.svelte';
@@ -29,8 +31,9 @@
 
   const syncLabel = $derived.by(() => {
     if (busy.active) return 'Sincronizando…';
-    if (wallet.apiStatus === 'ok') return wallet.pending ? `${wallet.pending} cambios sin subir` : 'Guardado en la API';
-    if (wallet.apiStatus === 'error') return 'Sin conexión con la API. Guardado en este dispositivo';
+    if (wallet.apiStatus === 'ok') return wallet.pending ? `${wallet.pending} cambios sin subir` : 'Guardado en tu cuenta';
+    if (wallet.apiStatus === 'error') return 'Sin conexión con tu cuenta. Guardado en este dispositivo';
+    if (auth.guest && !auth.authed && wallet.sync === 'local') return 'Sin cuenta: guardado en este navegador';
     return {
       local: 'Guardado en este navegador',
       connecting: 'Conectando…',
@@ -49,6 +52,10 @@
   <PayDialog plan={pay.paying.plan} ym={pay.paying.ym} onconfirm={(a, c) => pay.confirm(a, c)} onclose={() => pay.close()} />
 {/if}
 
+{#if auth.needsLogin}
+  <Login />
+  <Toasts />
+{:else}
 <div class="shell">
   <aside class="rail">
     <a class="brand" href="#inicio" onclick={(e) => { e.preventDefault(); router.go('inicio'); }}>
@@ -152,6 +159,7 @@
 
   <Toasts />
 </div>
+{/if}
 
 <style>
   .shell { min-height: 100dvh; position: relative; }

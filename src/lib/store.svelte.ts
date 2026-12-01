@@ -1,9 +1,12 @@
 import { DEFAULT_CARDS, emptyState, sampleState } from './sample';
-import { api, ApiError, toRemote, type Resource } from './api';
+import { api, ApiError, toRemote, type DocKind, type RemoteState, type Resource } from './api';
+import { apiOn, auth } from './auth.svelte';
 import { track } from './busy.svelte';
-import { apiBase } from './config';
 import { fetchBlue, fetchUva, isStale } from './rates';
+import { onSettingsChanged } from './settingsSync';
 import { SNAPSHOT } from './snapshot';
+import { prefs } from './prefs.svelte';
+import { theme } from './theme.svelte';
 import { toasts } from './toast.svelte';
 import type { CardInfo, Currency, Movement, Plan, Rate, Rates, WalletState } from './types';
 import { fmtRate, uid } from './format';
@@ -35,6 +38,40 @@ function writeLocal(s: WalletState) {
   } catch {
     /* sin almacenamiento: seguimos en memoria */
   }
+}
+
+// Tarjetas, categorías, cotizaciones y preferencias se suben como un documento entero. Lo que todavía
+// no llegó a la cuenta se recuerda acá, para no perderlo si se cierra la app o no hay conexión.
+const DOCS_KEY = 'neowallet:pendingDocs';
+const DOC_KINDS: readonly DocKind[] = ['cards', 'categories', 'rates', 'settings'];
+
+function readPendingDocs(): Set<DocKind> {
+  try {
+    const a = JSON.parse(localStorage.getItem(DOCS_KEY) ?? '[]');
+    return new Set(Array.isArray(a) ? a.filter((k): k is DocKind => DOC_KINDS.includes(k)) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writePendingDocs(s: Set<DocKind>) {
+  try {
+    if (s.size) localStorage.setItem(DOCS_KEY, JSON.stringify([...s]));
+    else localStorage.removeItem(DOCS_KEY);
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+
+const rateStamp = (r?: Rate) => (r ? Date.parse(r.fetchedAt ?? r.date) || 0 : 0);
+
+/** ¿Conviene quedarse con la cotización de la cuenta? Sí si no hay local, si es manual y la local no, o si es más nueva. */
+function remoteRateWins(local: Rate | undefined, remote: Rate | undefined): boolean {
+  if (!remote) return false;
+  if (!local) return true;
+  if (remote.source === 'manual' && local.source !== 'manual') return true;
+  if (local.source === 'manual' && remote.source !== 'manual') return false;
+  return rateStamp(remote) > rateStamp(local);
 }
 
 /** Valida y completa un estado que viene de afuera (localStorage, nube o importación). */
@@ -120,7 +157,7 @@ function cleanAmounts(v: unknown): Record<string, number> | undefined {
 class Wallet {
   state = $state<WalletState>(readLocal() ?? sampleState());
   sync = $state<SyncStatus>('local');
-  apiStatus = $state<ApiStatus>(apiBase() ? 'loading' : 'idle');
+  apiStatus = $state<ApiStatus>(apiOn() ? 'loading' : 'idle');
   /** true mientras se hace la primera carga desde la API. */
   loading = $state(true);
   rateStatus = $state<Record<'USD' | 'UVA', 'idle' | 'loading' | 'ok' | 'error'>>({ USD: 'idle', UVA: 'idle' });
@@ -133,14 +170,19 @@ class Wallet {
   #dirty = false;
   #deleting = new Map<string, Promise<boolean>>();
   #undone = new Set<string>();
+  #pendingDocs = readPendingDocs();
+  #docTimer: ReturnType<typeof setTimeout> | undefined;
+  #docWriting = false;
 
   constructor() {
     this.#init();
     // Si algo tarda demasiado, mostramos igual lo que hay guardado en este dispositivo.
     setTimeout(() => (this.loading = false), 6000);
+    // Tema y cotización del encabezado: cuando cambian, se suben a la cuenta.
+    onSettingsChanged(() => this.#queueDoc('settings'));
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => {
-        if (this.pending) this.loadRemote();
+        if (this.pending || this.#pendingDocs.size) this.loadRemote();
       });
     }
   }
@@ -190,6 +232,7 @@ class Wallet {
             const before = this.state.rates[c]?.value;
             this.state.rates[c] = r;
             this.rateStatus[c] = 'ok';
+            if (apiOn()) this.#queueDoc('rates');
             if (force) {
               const v = fmtRate(r.value);
               toasts.show(before === r.value ? `${RATE_NAME[c]} sin cambios: ${v}` : `${RATE_NAME[c]} actualizado: ${v}`);
@@ -214,6 +257,7 @@ class Wallet {
     if (!(value > 0)) return;
     this.state.rates[c] = { value, date: new Date().toISOString(), source: 'manual', fetchedAt: new Date().toISOString() };
     this.#persist();
+    this.#queueDoc('rates');
   }
 
   // ——— persistencia local y en la cuenta de Claude ———
@@ -281,53 +325,203 @@ class Wallet {
     }
   }
 
-  // ——— API (mockapi): movimientos y planes ———
+  // ——— cuenta y API ———
+
+  /** Cuerpo de PUT /state con lo que hay en este dispositivo. */
+  #stateBody(s: WalletState): Record<string, unknown> {
+    return {
+      movements: s.movements.map((m) => toRemote('movements', m)),
+      plans: s.plans.map((p) => toRemote('plans', p)),
+      cards: s.cards,
+      categories: s.categories,
+      rates: s.rates,
+      settings: { headerRate: prefs.headerRate, theme: theme.mode },
+    };
+  }
+
+  /** Estado de la cuenta ya normalizado (con ids string). */
+  #fromRemote(r: RemoteState): WalletState {
+    const withId = (x: Record<string, unknown>) => ({ ...x, id: String(x.id ?? '') });
+    return normalize({
+      movements: r.movements.map(withId),
+      plans: r.plans.map(withId),
+      categories: r.categories,
+      cards: r.cards,
+      rates: r.rates,
+    })!;
+  }
 
   /**
-   * Trae movimientos y planes de la API y sube lo que haya quedado pendiente.
-   * Si la API está vacía y hay datos propios en este dispositivo, los sube (primera vez).
+   * Toma de la cuenta tarjetas, categorías, cotizaciones y preferencias, salvo lo que cambió acá y todavía no se subió.
+   * Una cotización de la cuenta solo pisa a la local si es manual o más nueva.
+   */
+  #adoptDocs(remote: WalletState, settings: RemoteState['settings'] | undefined, pending: Set<DocKind>) {
+    if (!pending.has('cards')) this.state.cards = remote.cards;
+    if (!pending.has('categories')) this.state.categories = remote.categories;
+    if (!pending.has('rates')) {
+      for (const c of ['USD', 'UVA'] as const) {
+        const r = remote.rates[c];
+        if (r && remoteRateWins(this.state.rates[c], r)) this.state.rates[c] = r;
+      }
+    }
+    if (!pending.has('settings') && settings) {
+      theme.set(settings.theme, { silent: true });
+      prefs.setHeaderRate(settings.headerRate, { silent: true });
+    }
+  }
+
+  /** Reemplaza lo de este dispositivo por lo que devolvió la cuenta (con los ids que asignó el servidor). */
+  #applyAccountState(saved: RemoteState) {
+    const s = this.#fromRemote(saved);
+    this.state.sample = false;
+    this.state.movements = s.movements;
+    this.state.plans = s.plans;
+    this.state.cards = s.cards;
+    this.state.categories = s.categories;
+    for (const c of ['USD', 'UVA'] as const) {
+      const r = s.rates[c];
+      if (r && remoteRateWins(this.state.rates[c], r)) this.state.rates[c] = r;
+    }
+    theme.set(saved.settings.theme, { silent: true });
+    prefs.setHeaderRate(saved.settings.headerRate, { silent: true });
+    this.#pendingDocs.clear();
+    writePendingDocs(this.#pendingDocs);
+    this.#persist();
+  }
+
+  /**
+   * Trae todo de la cuenta y sube lo que haya quedado pendiente.
+   * Si la cuenta está vacía y hay datos propios en este dispositivo, los sube de una (primera vez).
    */
   async loadRemote(): Promise<boolean> {
-    if (!apiBase()) {
+    if (!apiOn()) {
       this.apiStatus = 'idle';
       return false;
     }
     this.apiStatus = 'loading';
     try {
-      const withId = (r: Record<string, unknown>) => ({ ...r, id: String(r.id ?? '') });
-      const [rm, rp] = await Promise.all([api.list('movements'), api.list('plans')]);
-      const remote = normalize({ movements: rm.map(withId), plans: rp.map(withId) })!;
+      const remoteRaw = await api.getState();
+      const remote = this.#fromRemote(remoteRaw);
       const local = $state.snapshot(this.state) as WalletState;
       const remoteEmpty = !remote.movements.length && !remote.plans.length;
+      const pendingDocs = new Set(this.#pendingDocs);
 
       if (local.sample) {
-        // Con datos de ejemplo no se sube nada: si la API tiene datos, esos mandan.
+        // Con datos de ejemplo no se sube nada: si la cuenta tiene datos, esos mandan.
         if (!remoteEmpty) {
           this.state.sample = false;
           this.state.movements = remote.movements;
           this.state.plans = remote.plans;
-          this.#persist();
         }
-        this.apiStatus = 'ok';
-        return true;
+        this.#adoptDocs(remote, remoteRaw.settings, pendingDocs);
+        this.#persist();
+        const docsOk = await this.#flushDocs();
+        this.apiStatus = docsOk ? 'ok' : 'error';
+        return docsOk;
       }
 
       const migrate = remoteEmpty && local.movements.length + local.plans.length > 0;
+      if (migrate) {
+        // Primera vez con datos propios: se suben todos en un solo pedido.
+        try {
+          const saved = await api.putState(this.#stateBody(local));
+          this.#applyAccountState(saved);
+          this.apiStatus = 'ok';
+          toasts.show(`Subí ${local.movements.length + local.plans.length} registros a tu cuenta`);
+          return true;
+        } catch (e) {
+          // Si el servidor rechazó algún dato, se prueba registro por registro para subir al menos lo válido.
+          if (!(e instanceof ApiError && e.status === 400)) throw e;
+        }
+      }
+
       const pendM = migrate ? local.movements : local.movements.filter((m) => m.unsynced);
       const pendP = migrate ? local.plans : local.plans.filter((p) => p.unsynced);
       const [movements, mFailed] = await this.#push('movements', remote.movements, pendM);
       const [plans, pFailed] = await this.#push('plans', remote.plans, pendP);
       this.state.movements = movements as Movement[];
       this.state.plans = plans as Plan[];
+      this.#adoptDocs(remote, remoteRaw.settings, pendingDocs);
       this.#persist();
-      const failed = mFailed || pFailed;
+      const docsOk = await this.#flushDocs();
+      const failed = mFailed || pFailed || !docsOk;
       this.apiStatus = failed ? 'error' : 'ok';
-      if (migrate && !failed) toasts.show(`Subí ${pendM.length + pendP.length} registros a la API`);
+      if (migrate && !failed) toasts.show(`Subí ${pendM.length + pendP.length} registros a tu cuenta`);
       return !failed;
     } catch {
       this.apiStatus = 'error';
       return false;
     }
+  }
+
+  // Documentos chicos: tarjetas, categorías, cotizaciones y preferencias.
+
+  /** Anota que ese documento cambió y lo sube en un momento (junta varios cambios seguidos). */
+  #queueDoc(kind: DocKind) {
+    this.#pendingDocs.add(kind);
+    writePendingDocs(this.#pendingDocs);
+    if (!apiOn()) return;
+    clearTimeout(this.#docTimer);
+    this.#docTimer = setTimeout(() => void this.#flushDocs(), 700);
+  }
+
+  #docPayload(kind: DocKind): unknown {
+    const s = $state.snapshot(this.state) as WalletState;
+    if (kind === 'cards') return s.cards;
+    if (kind === 'categories') return s.categories;
+    if (kind === 'rates') return s.rates;
+    return { headerRate: prefs.headerRate, theme: theme.mode };
+  }
+
+  /** Sube los documentos pendientes. true = no quedó ninguno por subir. */
+  async #flushDocs(): Promise<boolean> {
+    if (!apiOn()) return false;
+    if (this.#docWriting) return true;
+    if (!this.#pendingDocs.size) return true;
+    this.#docWriting = true;
+    let ok = true;
+    try {
+      for (const kind of [...this.#pendingDocs]) {
+        // Se saca de pendientes antes de mandar: si vuelve a cambiar mientras viaja, queda anotado de nuevo.
+        this.#pendingDocs.delete(kind);
+        try {
+          await api.putDoc(kind, this.#docPayload(kind));
+        } catch (e) {
+          // Un 400 es dato inválido: reintentar no lo arregla, así que no queda pendiente para siempre.
+          if (!(e instanceof ApiError && e.status === 400)) {
+            this.#pendingDocs.add(kind);
+            ok = false;
+          }
+        }
+      }
+    } finally {
+      writePendingDocs(this.#pendingDocs);
+      this.#docWriting = false;
+    }
+    if (ok && this.#pendingDocs.size) this.#docTimer = setTimeout(() => void this.#flushDocs(), 700);
+    if (!ok) this.apiStatus = 'error';
+    return ok;
+  }
+
+  /** Después de iniciar sesión: trae los datos de la cuenta (o sube los de este dispositivo la primera vez). */
+  async afterSignIn() {
+    this.loading = true;
+    try {
+      await this.loadRemote();
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  /** Cierra la sesión y deja este dispositivo sin los datos de la cuenta (por si lo usa otra persona). */
+  async signOut() {
+    await auth.logout();
+    const rates = $state.snapshot(this.state.rates);
+    this.state = { ...sampleState(), rates };
+    this.#pendingDocs.clear();
+    writePendingDocs(this.#pendingDocs);
+    this.apiStatus = 'idle';
+    this.#persist();
   }
 
   /** Sube los pendientes. Devuelve la lista final y si alguno falló. */
@@ -358,7 +552,7 @@ class Wallet {
 
   /** Sube un movimiento o plan que se acaba de crear o modificar. */
   async #syncItem(res: Resource, id: string): Promise<SaveResult> {
-    if (!apiBase()) return 'local';
+    if (!apiOn()) return 'local';
     const list = this.#list(res);
     const item = list.find((x) => x.id === id);
     if (!item?.unsynced) return 'saved';
@@ -395,7 +589,7 @@ class Wallet {
 
   /** Borra en la API. Si falla, el registro vuelve a la lista. */
   #remoteDelete(res: Resource, item: Item) {
-    if (!apiBase() || item.unsynced === 'create') return;
+    if (!apiOn() || item.unsynced === 'create') return;
     const p = api
       .remove(res, item.id)
       .then(() => true)
@@ -413,29 +607,6 @@ class Wallet {
       this.#persist();
       toasts.show('No se pudo borrar en la API. Lo volví a mostrar.');
     });
-  }
-
-  async #deleteMany(res: Resource, ids: string[]) {
-    let failed = 0;
-    for (let i = 0; i < ids.length; i += 3) {
-      const results = await Promise.all(
-        ids.slice(i, i + 3).map((id) =>
-          api.remove(res, id).then(
-            () => true,
-            (e) => e instanceof ApiError && e.status === 404,
-          ),
-        ),
-      );
-      failed += results.filter((ok) => !ok).length;
-    }
-    if (failed) toasts.show(`No se pudieron borrar ${failed} registros en la API.`);
-    return failed === 0;
-  }
-
-  /** Ids de los registros que existen en la API (no los creados sin conexión). */
-  #remoteIds(res: Resource) {
-    if (this.state.sample) return [];
-    return this.#list(res).filter((x) => x.unsynced !== 'create').map((x) => x.id);
   }
 
   async #restore(res: Resource, item: Item): Promise<SaveResult> {
@@ -561,52 +732,54 @@ class Wallet {
   setCards(list: CardInfo[]) {
     this.state.cards = list;
     this.#persist();
+    this.#queueDoc('cards');
   }
 
   setCategories(kind: 'income' | 'expense' | 'investment', list: string[]) {
     this.state.categories[kind] = list;
     this.#persist();
+    this.#queueDoc('categories');
   }
 
-  /** Reemplaza todo (restaurar una copia): borra lo que había en la API y sube lo nuevo. */
+  /** Reemplaza todo (restaurar una copia): en la cuenta se reemplaza en un solo pedido. */
   async replaceAll(s: WalletState): Promise<SaveResult> {
-    const oldM = this.#remoteIds('movements');
-    const oldP = this.#remoteIds('plans');
     if (!s.rates.USD && !s.rates.UVA) s.rates = $state.snapshot(this.state.rates);
     s.sample = false;
     s.movements = s.movements.map((m) => ({ ...m, id: uid(), unsynced: 'create' as const }));
     s.plans = s.plans.map((p) => ({ ...p, id: uid(), unsynced: 'create' as const }));
     this.state = s;
     this.#persist();
-    if (!apiBase()) return 'local';
+    if (!apiOn()) {
+      // Sin cuenta: queda anotado para subirse cuando inicies sesión.
+      for (const k of ['cards', 'categories', 'rates'] as const) this.#queueDoc(k);
+      return 'local';
+    }
     try {
-      await Promise.all([this.#deleteMany('movements', oldM), this.#deleteMany('plans', oldP)]);
-      const [movements, mFailed] = await this.#push('movements', [], $state.snapshot(this.state.movements) as Movement[]);
-      const [plans, pFailed] = await this.#push('plans', [], $state.snapshot(this.state.plans) as Plan[]);
-      this.state.movements = movements as Movement[];
-      this.state.plans = plans as Plan[];
-      this.#persist();
-      this.apiStatus = mFailed || pFailed ? 'error' : 'ok';
-      return mFailed || pFailed ? 'failed' : 'saved';
+      this.#applyAccountState(await api.putState(this.#stateBody($state.snapshot(this.state) as WalletState)));
+      this.apiStatus = 'ok';
+      return 'saved';
     } catch {
       this.apiStatus = 'error';
       return 'failed';
     }
   }
 
-  /** Borra todos los movimientos y planes (también en la API). Se mantienen categorías y cotizaciones. */
+  /** Borra todos los movimientos y planes (también en la cuenta). Se mantienen categorías, tarjetas y cotizaciones. */
   async startEmpty(): Promise<SaveResult> {
-    const idsM = this.#remoteIds('movements');
-    const idsP = this.#remoteIds('plans');
     const cats = $state.snapshot(this.state.categories);
     const rates = $state.snapshot(this.state.rates);
     const cards = $state.snapshot(this.state.cards);
     this.state = { ...emptyState(), categories: cats, cards, rates };
     this.#persist();
-    if (!apiBase() || (!idsM.length && !idsP.length)) return apiBase() ? 'saved' : 'local';
-    const [a, b] = await Promise.all([this.#deleteMany('movements', idsM), this.#deleteMany('plans', idsP)]);
-    this.apiStatus = a && b ? 'ok' : 'error';
-    return a && b ? 'saved' : 'failed';
+    if (!apiOn()) return 'local';
+    try {
+      this.#applyAccountState(await api.putState(this.#stateBody($state.snapshot(this.state) as WalletState)));
+      this.apiStatus = 'ok';
+      return 'saved';
+    } catch {
+      this.apiStatus = 'error';
+      return 'failed';
+    }
   }
 
   /** Datos de ejemplo: solo en este dispositivo, no se suben a la API. */
