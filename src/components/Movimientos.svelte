@@ -49,6 +49,9 @@
     return groups;
   });
   const sum = $derived(summarize(wallet.state, ym));
+  /** Cuotas y préstamos del mes (en pesos) y cuánto de eso ya marcaste como pagado. */
+  const planTotal = $derived(sum.cuotas + sum.loans);
+  const paidPct = $derived(planTotal > 0 ? Math.min(100, Math.round((sum.paid / planTotal) * 100)) : 0);
   const cardsSum = $derived(
     fixed.reduce((t, m) => t + movementARS(m, wallet.state.rates), 0) +
       byDay.reduce((t, g) => t + g.items.reduce((u, m) => u + movementARS(m, wallet.state.rates), 0), 0) +
@@ -138,10 +141,21 @@
   <div><dt>Del ingreso</dt><dd class="num">{sum.income > 0 ? Math.round((sum.invest / sum.income) * 100) + '%' : '—'}</dd></div>
 </dl>
 {:else}
-<dl class="totals">
+<!-- 2×2: arriba lo que entra y lo que sale; abajo el resultado (debajo de Ingresos) y lo ya pagado (debajo de Gastos, porque es parte de ellos). -->
+<dl class="totals two">
   <div><dt>Ingresos</dt><dd class="num inc">{fmt(sum.income)}</dd></div>
   <div><dt>Gastos</dt><dd class="num">{fmt(sum.expenses)}</dd></div>
   <div><dt>Balance</dt><dd class="num" class:neg={sum.balance < 0}>{fmt(sum.balance)}</dd></div>
+  <div class="paidbox">
+    <dt>Pagado</dt>
+    <dd class="num paidc">{fmt(sum.paid)}</dd>
+    {#if planTotal > 0}
+      <span class="bar" role="img" aria-label={`${paidPct}% de las cuotas y préstamos del mes`}><i style:width={paidPct + '%'}></i></span>
+      <span class="sub">{sum.paid >= planTotal ? 'Cuotas y préstamos al día' : `Faltan ${fmt(planTotal - sum.paid)} de cuotas y préstamos`}</span>
+    {:else}
+      <span class="sub">Sin cuotas ni préstamos este mes</span>
+    {/if}
+  </div>
 </dl>
 {/if}
 
@@ -259,7 +273,12 @@
   .filters { display: grid; gap: 10px; margin-bottom: 18px; }
   @media (min-width: 720px) { .filters { grid-template-columns: auto minmax(0, 1fr); align-items: center; } }
   .invc { color: light-dark(#b07d00, #ffd84d); }
-  .totals.two { grid-template-columns: 1fr 1fr; }
+  .totals.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .paidc { color: var(--s-paid); }
+  .paidbox { display: grid; align-content: start; gap: 2px; }
+  .paidbox .bar { display: block; height: 5px; margin-top: 6px; border-radius: 999px; background: color-mix(in srgb, var(--s-paid) 16%, transparent); overflow: hidden; }
+  .paidbox .bar i { display: block; height: 100%; border-radius: inherit; background: var(--s-paid); }
+  .paidbox .sub { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
   .ctot { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
   .cat { display: inline-flex; align-items: center; gap: 6px; }
   .catbar { display: flex; gap: 8px; margin: 0 -4px 10px; padding: 2px 4px; overflow-x: auto; scrollbar-width: none; }
