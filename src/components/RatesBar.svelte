@@ -92,7 +92,7 @@
       </div>
       {#if st === 'error'}
         <p class="err small">
-          No se pudo consultar en internet{r ? '; se usa el último valor conocido' : ''}. Podés cargarla a mano; consultala en
+          {#if wallet.rateBlocked}Esta página no tiene acceso a internet (pasa cuando la abrís dentro de Claude), así que la cotización no se puede traer sola{r ? '; se usa el último valor conocido' : ''}.{:else}No se pudo consultar en internet{r ? '; se usa el último valor conocido' : ''}.{/if} Podés cargarla a mano; consultala en
           <a href={src.check} target="_blank" rel="noopener noreferrer">{src.checkName}</a>.
         </p>
       {/if}

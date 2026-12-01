@@ -124,6 +124,8 @@ class Wallet {
   /** true mientras se hace la primera carga desde la API. */
   loading = $state(true);
   rateStatus = $state<Record<'USD' | 'UVA', 'idle' | 'loading' | 'ok' | 'error'>>({ USD: 'idle', UVA: 'idle' });
+  /** El último pedido de cotización ni siquiera salió: la página no tiene acceso a internet. */
+  rateBlocked = $state(false);
 
   #remote: { set(d: Record<string, unknown>): Promise<void> } | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
@@ -193,9 +195,13 @@ class Wallet {
               toasts.show(before === r.value ? `${RATE_NAME[c]} sin cambios: ${v}` : `${RATE_NAME[c]} actualizado: ${v}`);
             }
           })
-          .catch(() => {
+          .catch((e) => {
             this.rateStatus[c] = 'error';
-            if (force) toasts.show(`No se pudo actualizar ${RATE_LOWER[c]}. Se mantiene el último valor.`, { label: 'Reintentar', icon: 'repeat', run: () => this.refreshRates(true, c) });
+            // El navegador corta el pedido sin respuesta (TypeError): la página no tiene salida a internet,
+            // como pasa dentro de Claude. Distinto de un error del servicio, que sí respondió.
+            this.rateBlocked = e instanceof TypeError;
+            if (force && this.rateBlocked) toasts.show(`Esta página no puede conectarse a internet, así que ${RATE_LOWER[c]} no se actualiza solo. Cargalo a mano tocando la cotización.`);
+            else if (force) toasts.show(`No se pudo actualizar ${RATE_LOWER[c]}. Se mantiene el último valor.`, { label: 'Reintentar', icon: 'repeat', run: () => this.refreshRates(true, c) });
           }),
       );
     }
