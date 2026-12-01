@@ -38,7 +38,7 @@ async function request<T>(method: string, path: string, body?: unknown, ms = 120
 
 const OPTIONAL: Record<Resource, string[]> = {
   movements: ['currency', 'fx', 'billMonth', 'endMonth', 'card', 'note'],
-  plans: ['currency', 'fx', 'rate', 'card', 'note', 'paidMonths', 'paidAmounts'],
+  plans: ['currency', 'fx', 'rate', 'card', 'lender', 'note', 'paidMonths', 'paidAmounts'],
 };
 
 /** Cuerpo para la API: sin id ni marcas locales. Al actualizar, los opcionales vacíos van en null para borrarlos. */

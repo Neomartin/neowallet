@@ -4,6 +4,7 @@
   import { installmentNumber, planProgress, planTotal } from '../lib/calc';
   import { addMonths, currentYM, monthName, monthShort } from '../lib/dates';
   import { fmt, fmtCur } from '../lib/format';
+  import { lenderColor } from '../lib/lenders';
   import { toARS } from '../lib/rates';
   import { wallet } from '../lib/store.svelte';
   import type { Plan } from '../lib/types';
@@ -47,7 +48,7 @@
 <article class="plan" class:compact class:paid={markedPaid && !compact} style:--c={color}>
   <header>
     <div class="title">
-      <h3>{plan.description || (plan.type === 'prestamo' ? 'Préstamo' : 'Compra en cuotas')}</h3>
+      <h3>{plan.description || (plan.type === 'prestamo' ? 'Préstamo' : 'Compra en cuotas')}{#if plan.lender}<span class="lender" style:--lc={lenderColor(plan.lender)}>{plan.lender}</span>{/if}</h3>
       <p class="small muted">
         {plan.type === 'prestamo' ? 'Préstamo' : 'Cuotas'}{foreign ? ` en ${plan.currency === 'USD' ? 'dólares' : 'UVA'}` : ''} · {plan.category}{#if plan.card}&nbsp;· {plan.card}{/if}{#if plan.fx}&nbsp;· cotización fija {fmt(plan.fx)}{/if}{#if plan.type === 'prestamo' && plan.rate}&nbsp;· TNA {plan.rate}%{/if}
       </p>
@@ -117,6 +118,12 @@
     border-left: 5px solid var(--c);
   }
   .plan.compact { padding: 14px 16px; gap: 10px; box-shadow: none; background: var(--field); }
+  .lender {
+    display: inline-block; vertical-align: middle; margin-left: 8px; padding: 2px 8px; border-radius: 999px;
+    font-family: var(--font-body, inherit); font-size: 11.5px; font-weight: 700; line-height: 1.5; letter-spacing: 0.01em;
+    color: color-mix(in srgb, var(--lc) 72%, var(--ink)); background: color-mix(in srgb, var(--lc) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--lc) 35%, transparent); white-space: nowrap;
+  }
   header { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
   .title { display: grid; gap: 2px; }
   .amount { display: grid; justify-items: end; text-align: right; }

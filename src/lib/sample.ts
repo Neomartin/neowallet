@@ -81,7 +81,7 @@ export function sampleState(): WalletState {
         firstMonth: now, date: d(prev, 28),
       },
       {
-        id: 'p4', type: 'prestamo', description: 'Préstamo personal', category: 'Préstamos',
+        id: 'p4', type: 'prestamo', description: 'Préstamo personal', category: 'Préstamos', lender: 'Naranja X',
         principal: 2000000, installments: 18, rate: 62, installmentAmount: frenchInstallment(2000000, 62, 18),
         firstMonth: addMonths(now, -7), date: d(addMonths(now, -8), 3),
       },
@@ -91,7 +91,7 @@ export function sampleState(): WalletState {
         firstMonth: addMonths(now, -2), date: d(addMonths(now, -3), 15),
       },
       {
-        id: 'p6', type: 'prestamo', description: 'Préstamo prendario UVA', category: 'Préstamos', currency: 'UVA',
+        id: 'p6', type: 'prestamo', description: 'Préstamo prendario UVA', category: 'Préstamos', currency: 'UVA', lender: 'Galicia',
         principal: 6000, installments: 36, rate: 8, installmentAmount: frenchInstallment(6000, 8, 36),
         firstMonth: addMonths(now, -10), date: d(addMonths(now, -11), 12),
       },

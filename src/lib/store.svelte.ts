@@ -101,6 +101,7 @@ export function normalize(input: unknown): WalletState | null {
       firstMonth: /^\d{4}-\d{2}$/.test(p.firstMonth) ? p.firstMonth : new Date().toISOString().slice(0, 7),
       date: /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : new Date().toISOString().slice(0, 10),
       card: p.card ? str(p.card) : undefined,
+      lender: p.type === 'prestamo' && p.lender ? str(p.lender) : undefined,
       note: p.note ? str(p.note) : undefined,
       paidMonths: Array.isArray(p.paidMonths) ? (p.paidMonths.filter((x: unknown) => typeof x === 'string' && /^\d{4}-\d{2}$/.test(x)) as string[]) : undefined,
       paidAmounts: cleanAmounts(p.paidAmounts),

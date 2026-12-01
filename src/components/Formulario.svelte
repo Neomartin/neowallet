@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LENDERS } from '../lib/lenders';
   import Icon from './Icon.svelte';
   import RatesBar from './RatesBar.svelte';
   import Spinner from './Spinner.svelte';
@@ -37,6 +38,18 @@
   let onCard = $state(Boolean(editMov?.card ?? editPlan?.card));
   const canCard = $derived(type === 'expense' || type === 'cuotas');
   const cards = $derived([...new Set([...wallet.state.cards.map((c) => c.name), ...(card ? [card] : [])])]);
+  // entidad del préstamo
+  let lender = $state(editPlan?.lender ?? '');
+  const knownLender = (v: string) => LENDERS.some((l) => l.name === v);
+  let otherLender = $state(!!editPlan?.lender && !knownLender(editPlan.lender));
+  function pickLender(v: string) {
+    otherLender = false;
+    lender = lender === v ? '' : v;
+  }
+  function setOtherLender() {
+    if (!otherLender && knownLender(lender)) lender = '';
+    otherLender = true;
+  }
   function setOnCard(v: boolean) {
     onCard = v;
     if (v && !card) card = wallet.state.cards[0]?.name ?? '';
@@ -215,6 +228,7 @@
           firstMonth,
           date,
           card: type === 'cuotas' && onCard && card ? card : undefined,
+          lender: type === 'prestamo' && lender.trim() ? lender.trim() : undefined,
           note: note.trim() || undefined,
         };
         const r = editPlan ? await wallet.updatePlan(editPlan.id, data) : await wallet.addPlan(data);
@@ -422,6 +436,21 @@
         </div>
       {/if}
 
+      {#if type === 'prestamo'}
+        <div class="field">
+          <span>Entidad (opcional)</span>
+          <div class="chips" role="group" aria-label="Entidad">
+            {#each LENDERS as l (l.name)}
+              <button type="button" class="chip wide lender" style:--lc={l.color} aria-pressed={!otherLender && lender === l.name} onclick={() => pickLender(l.name)}><i aria-hidden="true"></i>{l.name}</button>
+            {/each}
+            <button type="button" class="chip wide" aria-pressed={otherLender} onclick={setOtherLender}>Otra</button>
+          </div>
+          {#if otherLender}
+            <input class="input" type="text" maxlength="30" placeholder="Ej: Cooperativa, financiera…" bind:value={lender} aria-label="Nombre de la entidad" />
+          {/if}
+        </div>
+      {/if}
+
       {#if canCard}
         <div class="field">
           <span>Pagado con</span>
@@ -553,6 +582,10 @@
   }
   .chip[aria-pressed='true'] { background: var(--cobalt); color: #fff; }
   .chip.wide { padding: 0 16px; }
+  .chip.lender { display: inline-flex; align-items: center; gap: 8px; }
+  .chip.lender i { width: 10px; height: 10px; border-radius: 50%; background: var(--lc); flex: none; }
+  .chip.lender[aria-pressed='true'] { background: var(--lc); }
+  .chip.lender[aria-pressed='true'] i { background: #fff; }
   .chip-input { width: 92px; flex: none; }
   .fxbox { padding: 14px; border-radius: var(--radius-m); border: 1.5px solid var(--line); gap: 10px; }
   .convert { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }

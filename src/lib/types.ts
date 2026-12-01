@@ -77,6 +77,8 @@ export interface Plan {
   date: string;
   /** Tarjeta con la que se pagó. Sin valor = efectivo, débito o transferencia. */
   card?: string;
+  /** Entidad que dio el préstamo (banco o billetera). Solo préstamos. */
+  lender?: string;
   note?: string;
   /** Meses cuya cuota se marcó como pagada a mano. */
   paidMonths?: YM[];
