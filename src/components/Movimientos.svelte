@@ -141,8 +141,8 @@
   <div><dt>Del ingreso</dt><dd class="num">{sum.income > 0 ? Math.round((sum.invest / sum.income) * 100) + '%' : '—'}</dd></div>
 </dl>
 {:else}
-<!-- 2×2: arriba lo que entra y lo que sale; abajo el resultado (debajo de Ingresos) y lo ya pagado (debajo de Gastos, porque es parte de ellos). -->
-<dl class="totals two">
+<!-- Ingresos, Gastos y Balance en una fila; debajo, lo ya pagado a todo el ancho. -->
+<dl class="totals">
   <div><dt>Ingresos</dt><dd class="num inc">{fmt(sum.income)}</dd></div>
   <div><dt>Gastos</dt><dd class="num">{fmt(sum.expenses)}</dd></div>
   <div><dt>Balance</dt><dd class="num" class:neg={sum.balance < 0}>{fmt(sum.balance)}</dd></div>
@@ -267,7 +267,13 @@
   .totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; }
   .totals div { padding: 12px 14px; border-radius: var(--radius-m); background: var(--field); }
   .totals dt { font-size: 13px; color: var(--muted); }
-  .totals dd { margin: 0; font-family: var(--font-display); font-size: clamp(16px, 3.5vw, 22px); font-weight: 700; }
+  .totals dd { margin: 0; font-family: var(--font-display); font-size: clamp(16px, 3.5vw, 22px); font-weight: 700; white-space: nowrap; }
+  @media (max-width: 480px) {
+    .totals:not(.two) { gap: 8px; }
+    .totals:not(.two) div { padding: 10px; }
+    .totals:not(.two) dd { font-size: 14.5px; }
+    .totals:not(.two) .paidbox dd { font-size: 18px; }
+  }
   .inc { color: var(--income); }
   .neg { color: var(--negative); }
   .filters { display: grid; gap: 10px; margin-bottom: 18px; }
@@ -275,7 +281,7 @@
   .invc { color: light-dark(#b07d00, #ffd84d); }
   .totals.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .paidc { color: var(--s-paid); }
-  .paidbox { display: grid; align-content: start; gap: 2px; }
+  .paidbox { display: grid; align-content: start; gap: 2px; grid-column: 1 / -1; }
   .paidbox .bar { display: block; height: 5px; margin-top: 6px; border-radius: 999px; background: color-mix(in srgb, var(--s-paid) 16%, transparent); overflow: hidden; }
   .paidbox .bar i { display: block; height: 100%; border-radius: inherit; background: var(--s-paid); }
   .paidbox .sub { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
