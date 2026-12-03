@@ -149,7 +149,9 @@
     position: absolute; right: 6px; top: 50%; transform: translateY(-50%); min-height: 36px; padding: 0 10px;
     border: 0; border-radius: var(--radius-s); background: none; color: var(--cobalt); font-weight: 700;
   }
-  .google { display: flex; justify-content: center; min-height: 44px; }
+  /* El botón de Google es un iframe claro: si la página está en oscuro, el navegador le pinta un fondo blanco opaco.
+     Con color-scheme: light acá el iframe queda transparente y se ve solo el botón. */
+  .google { display: flex; justify-content: center; min-height: 44px; color-scheme: light; }
   .google.hidden { display: none; }
   .or { display: flex; align-items: center; gap: 10px; }
   .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
