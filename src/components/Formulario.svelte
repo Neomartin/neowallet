@@ -72,7 +72,8 @@
   // cuotas y préstamo
   let mode = $state<'total' | 'cuota'>('total');
   let total = $state<number | null>(editPlan?.type === 'cuotas' ? editPlan.principal : null);
-  let principal = $state<number | null>(editPlan?.type === 'prestamo' ? editPlan.principal : null);
+  // En un préstamo, principal 0 = "no sé cuánto fue": se cargó solo la cuota y la cantidad de meses.
+  let principal = $state<number | null>(editPlan?.type === 'prestamo' ? editPlan.principal || null : null);
   let n = $state<number | null>(editPlan?.installments ?? (initialType === 'prestamo' ? 12 : 6));
   let rate = $state<number | null>(editPlan?.rate ?? null);
   let knowCuota = $state(false);
@@ -108,7 +109,11 @@
   let uvaPesos = $state<number | null>(null);
   function pesosToUva() {
     const r = wallet.state.rates.UVA?.value;
-    if (uvaPesos && r) principal = Math.round((uvaPesos / r) * 100) / 100;
+    if (!uvaPesos || !r) return;
+    const uvas = Math.round((uvaPesos / r) * 100) / 100;
+    // Pasa al campo que se está completando: la cuota si es lo único que sabés, o el monto del préstamo.
+    if (knowCuota) cuotaInput = uvas;
+    else principal = uvas;
   }
 
   function setCurrency(c: Currency) {
@@ -128,7 +133,9 @@
 
   const loanCuota = $derived(knowCuota ? (cuotaInput ?? 0) : frenchInstallment(principal ?? 0, rate ?? 0, nInt));
   const loanTotal = $derived(loanCuota * nInt);
-  const loanInterest = $derived(Math.max(0, loanTotal - (principal ?? 0)));
+  /** Capital del préstamo si se conoce (0 = no se cargó). */
+  const knownPrincipal = $derived((principal ?? 0) > 0 ? (principal ?? 0) : 0);
+  const loanInterest = $derived(knownPrincipal > 0 ? Math.max(0, loanTotal - knownPrincipal) : 0);
   const schedule = $derived(
     type === 'prestamo' && !knowCuota && (principal ?? 0) > 0 && nInt > 0 ? amortization(principal ?? 0, rate ?? 0, nInt) : [],
   );
@@ -148,7 +155,7 @@
       if (!/^\d{4}-\d{2}$/.test(billMonth)) return 'Elegí el mes de pago';
     } else {
       if (type === 'cuotas' && !(planCuota > 0)) return mode === 'total' ? 'Falta el total de la compra' : 'Falta el valor de cada cuota';
-      if (type === 'prestamo' && !((principal ?? 0) > 0)) return 'Falta el monto del préstamo';
+      if (type === 'prestamo' && !knowCuota && !((principal ?? 0) > 0)) return 'Falta el monto del préstamo';
       if (!(nInt >= 1)) return 'Falta la cantidad de cuotas';
       if (type === 'prestamo' && knowCuota && !(planCuota > 0)) return 'Falta el valor de cada cuota';
       if (!/^\d{4}-\d{2}$/.test(firstMonth)) return 'Elegí el mes de la primera cuota';
@@ -219,7 +226,7 @@
           type: type as PlanType,
           description: desc || (type === 'prestamo' ? 'Préstamo' : 'Compra en cuotas'),
           category,
-          principal: type === 'prestamo' ? (principal ?? 0) : cuotasTotal,
+          principal: type === 'prestamo' ? knownPrincipal : cuotasTotal,
           installments: nInt,
           installmentAmount: Math.round(planCuota * 100) / 100,
           rate: type === 'prestamo' ? (rate ?? 0) : undefined,
@@ -312,10 +319,21 @@
           </label>
         {/if}
       {:else}
-        <label class="field">
-          <span>Monto del préstamo{currency === 'USD' ? ' en dólares' : currency === 'UVA' ? ' en UVAs' : ''}</span>
-          <input class="input big" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" bind:value={principal} />
-        </label>
+        <div class="seg" role="group" aria-label="Qué valor conocés">
+          <button type="button" aria-pressed={!knowCuota} onclick={() => (knowCuota = false)}>Sé el monto</button>
+          <button type="button" aria-pressed={knowCuota} onclick={() => (knowCuota = true)}>Sé la cuota</button>
+        </div>
+        {#if !knowCuota}
+          <label class="field">
+            <span>Monto del préstamo{currency === 'USD' ? ' en dólares' : currency === 'UVA' ? ' en UVAs' : ''}</span>
+            <input class="input big" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" bind:value={principal} />
+          </label>
+        {:else}
+          <label class="field">
+            <span>Valor de cada cuota{currency === 'USD' ? ' en dólares' : currency === 'UVA' ? ' en UVAs' : ''}</span>
+            <input class="input big" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" bind:value={cuotaInput} />
+          </label>
+        {/if}
         {#if currency === 'UVA'}
           <div class="convert">
             <label class="field">
@@ -345,14 +363,11 @@
         </div>
 
         {#if type === 'prestamo'}
-          <label class="check">
-            <input type="checkbox" bind:checked={knowCuota} />
-            <span>Ya sé el valor de la cuota que me pasó el banco</span>
-          </label>
           {#if knowCuota}
             <label class="field">
-              <span>Valor de cada cuota{currency === 'USD' ? ' en dólares' : currency === 'UVA' ? ' en UVAs' : ''}</span>
-              <input class="input" type="number" inputmode="decimal" min="0" step="0.01" bind:value={cuotaInput} />
+              <span>Monto que te prestaron (opcional)</span>
+              <input class="input" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Si no lo recordás, dejalo vacío" bind:value={principal} />
+              <small class="muted">Sirve para calcular los intereses. Las cuotas se calculan igual sin este dato.</small>
             </label>
           {:else}
             <label class="field">
@@ -488,7 +503,9 @@
           <dl>
             {#if type === 'prestamo'}
               <div><dt>Total a devolver</dt><dd class="num">{fmtCur(loanTotal, currency)}</dd></div>
-              <div><dt>Intereses</dt><dd class="num">{fmtCur(loanInterest, currency)}</dd></div>
+              {#if knownPrincipal > 0}
+                <div><dt>Intereses</dt><dd class="num">{fmtCur(loanInterest, currency)}</dd></div>
+              {/if}
             {:else}
               <div><dt>Total</dt><dd class="num">{fmtCur(cuotasTotal, currency)}</dd></div>
             {/if}
