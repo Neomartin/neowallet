@@ -10,6 +10,7 @@
   import { addMonths, currentYM, dayLabel, monthName } from '../lib/dates';
   import { fmt } from '../lib/format';
   import { router } from '../lib/router.svelte';
+  import { lenderColor } from '../lib/lenders';
   import { SERIES } from '../lib/series';
   import { wallet } from '../lib/store.svelte';
 
@@ -92,7 +93,7 @@
   const LIMIT = 5;
   const month = $derived(selected ?? now);
 
-  type Item = { id: string; kind: string; grp: 'expense' | 'income' | 'invest'; title: string; sub: string; ars: number; amount: number; currency?: Currency; fx?: number; mov?: string; plan?: string; planObj?: Plan; paid?: boolean };
+  type Item = { id: string; kind: string; grp: 'expense' | 'income' | 'invest'; title: string; sub: string; ars: number; amount: number; currency?: Currency; fx?: number; mov?: string; plan?: string; planObj?: Plan; paid?: boolean; lender?: string };
   const items = $derived.by<Item[]>(() => {
     const out: Item[] = [];
     for (const m of wallet.state.movements) {
@@ -117,6 +118,7 @@
         id: e.plan.id, kind: e.plan.type === 'prestamo' ? 'loans' : 'cuotas', grp: 'expense', title: e.plan.description || 'Cuota',
         sub: (e.plan.type === 'prestamo' ? 'Préstamo' : e.plan.category) + (e.plan.card ? ' · ' + e.plan.card : '') + ` · cuota ${e.number} de ${e.plan.installments}`,
         ars: e.amount, amount: e.original, currency: e.plan.currency, fx: e.plan.fx, plan: e.plan.id, planObj: e.plan, paid: pay.isPaid(e.plan, month),
+        lender: e.plan.type === 'prestamo' ? e.plan.lender : undefined,
       });
     }
     return out.sort((a, b) => b.ars - a.ars).sort((a, b) => Number(!!a.paid) - Number(!!b.paid));
@@ -265,7 +267,10 @@
         {#each shown as i (i.kind + i.id)}
           <li style:--c={colorOf(i.kind)} class:paid={i.paid}>
             <button class="srow" onclick={() => router.go(i.plan ? 'cuotas' : 'nuevo', i.mov ? { mov: i.mov, from: 'inicio' } : {})}>
-              <span class="r-main"><b>{i.title}</b><span class="small muted">{i.sub}{i.paid ? ' · pagada' : ''}</span></span>
+              <span class="r-main">
+                <span class="ttl"><b>{i.title}</b>{#if i.lender}<span class="lender" style:--lc={lenderColor(i.lender)}>{i.lender}</span>{/if}</span>
+                <span class="small muted">{i.sub}{i.paid ? ' · pagada' : ''}</span>
+              </span>
               <Amount amount={i.amount} currency={i.currency} fx={i.fx} sign={i.grp === 'income' ? '+' : i.grp === 'invest' ? '' : '−'} income={i.grp === 'income'} />
             </button>
             {#if i.planObj}
@@ -420,6 +425,13 @@
     padding: 10px 0 10px 4px;
   }
   .r-main { display: grid; flex: 1; min-width: 0; }
+  .ttl { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+  /* Entidad del préstamo: una etiqueta mínima junto al título, con el color de la marca. */
+  .lender {
+    flex: none; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 1.55; letter-spacing: 0.01em;
+    color: color-mix(in srgb, var(--lc) 72%, var(--ink)); background: color-mix(in srgb, var(--lc) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--lc) 35%, transparent); white-space: nowrap;
+  }
   .edit {
     flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%;
     background: var(--field); color: var(--muted);
