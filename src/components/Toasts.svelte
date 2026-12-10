@@ -25,7 +25,7 @@
   @media (min-width: 900px) { .toasts { bottom: 24px; } }
   .toast {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 12px 12px 12px 18px; border-radius: 16px; background: #141a33; color: #fff;
+    padding: 12px 12px 12px 18px; border-radius: 16px; background: light-dark(#141a33, #2c2c2c); color: light-dark(#fff, #dedede);
     box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.5); animation: pop 0.2s ease-out;
   }
   .toast button {

@@ -20,7 +20,7 @@
 
 <style>
   .ring { flex: none; display: block; }
-  .disc { fill: light-dark(#1b2347, #0a0f24); }
+  .disc { fill: light-dark(#1b2347, #121212); }
   .track { fill: none; stroke: rgb(255 255 255 / 0.14); stroke-width: 6; }
   .bar { fill: none; stroke-width: 6; stroke-linecap: round; transition: stroke-dasharray 0.4s ease; }
   text { fill: #fff; font-family: var(--font-display); font-weight: 800; font-size: 15px; }

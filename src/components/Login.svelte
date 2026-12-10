@@ -136,10 +136,10 @@
     font-weight: 800; font-size: 20px; letter-spacing: -0.02em;
   }
   .logo { display: inline-grid; grid-template-columns: repeat(3, 7px); gap: 3px; align-items: end; height: 22px; }
-  .logo i { display: block; border-radius: 2px; background: var(--cobalt); }
+  .logo i { display: block; border-radius: 2px; background: var(--logo-1); }
   .logo i:nth-child(1) { height: 22px; }
-  .logo i:nth-child(2) { height: 15px; background: var(--s-cuotas); }
-  .logo i:nth-child(3) { height: 9px; background: var(--s-loans); }
+  .logo i:nth-child(2) { height: 15px; background: var(--logo-2); }
+  .logo i:nth-child(3) { height: 9px; background: var(--logo-3); }
   h1 { font-size: clamp(24px, 6vw, 30px); }
   .lead { margin-top: -6px; }
   .form { display: grid; gap: 12px; }

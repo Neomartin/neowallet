@@ -175,10 +175,10 @@
     font-family: var(--font-display); font-weight: 800; font-size: 20px; letter-spacing: -0.02em;
   }
   .logo { display: inline-grid; grid-template-columns: repeat(3, 7px); gap: 3px; align-items: end; height: 22px; }
-  .logo i { display: block; border-radius: 2px; background: var(--cobalt); }
+  .logo i { display: block; border-radius: 2px; background: var(--logo-1); }
   .logo i:nth-child(1) { height: 22px; }
-  .logo i:nth-child(2) { height: 15px; background: var(--s-cuotas); }
-  .logo i:nth-child(3) { height: 9px; background: var(--s-loans); }
+  .logo i:nth-child(2) { height: 15px; background: var(--logo-2); }
+  .logo i:nth-child(3) { height: 9px; background: var(--logo-3); }
 
   .topbar {
     position: sticky; top: 0; z-index: 20; display: flex; justify-content: space-between; align-items: center;
@@ -224,7 +224,7 @@
   @media (prefers-color-scheme: dark) { :global(:root:not([data-theme='light'])) .tabbar a.active { color: #9fb0f6; } }
   .tabbar a.cta .ico {
     width: 46px; height: 46px; display: grid; place-items: center; border-radius: 16px;
-    background: var(--cobalt); color: #fff; margin-top: -18px; box-shadow: 0 8px 18px -8px var(--cobalt);
+    background: var(--cobalt); color: var(--on-cobalt); margin-top: -18px; box-shadow: 0 8px 18px -8px var(--cobalt);
   }
   .tabbar a.cta .lbl { color: var(--ink); }
 
@@ -245,8 +245,8 @@
     }
     .rail a:not(.brand):hover { background: var(--field); color: var(--ink); }
     .rail a.active { background: var(--cobalt-soft); color: var(--ink); }
-    .rail a.cta { background: var(--cobalt); color: #fff; margin: 6px 0; }
-    .rail a.cta:hover { background: var(--cobalt-ink); color: #fff; }
+    .rail a.cta { background: var(--cobalt); color: var(--on-cobalt); margin: 6px 0; }
+    .rail a.cta:hover { background: var(--cobalt-ink); color: var(--on-cobalt); }
     .themebtn { display: flex; align-items: center; gap: 12px; padding: 10px; border: 0; border-radius: var(--radius-m); background: none; color: var(--muted); font-weight: 600; font-size: 16px; text-align: left; }
     .themebtn:hover { background: var(--field); color: var(--ink); }
     .rail-foot { margin-top: auto; display: grid; gap: 10px; }
