@@ -14,7 +14,10 @@
   import { wallet } from '../lib/store.svelte';
 
   const now = currentYM();
-  const MONTHS_AHEAD = 12;
+  const RANGES = [6, 12, 24] as const;
+  let range = $state<(typeof RANGES)[number]>(6);
+  /** El carrusel llega al menos a 12 meses, y a más si el gráfico muestra más (para poder seguir la barra que se toca). */
+  const MONTHS_AHEAD = $derived(Math.max(12, range));
   const slides = $derived(
     Array.from({ length: MONTHS_AHEAD }, (_, i) => {
       const ym = addMonths(now, i);
@@ -29,16 +32,37 @@
   );
   let slide = $state(0);
   let track = $state<HTMLDivElement>();
+  /** Mes al que se está yendo por código (p. ej. al tocar una barra). Mientras tanto se ignoran los pasos intermedios del scroll. */
+  let target: number | null = null;
+  let targetTimer: ReturnType<typeof setTimeout> | undefined;
+  function clearTarget() {
+    target = null;
+    clearTimeout(targetTimer);
+  }
   function onScroll() {
     if (!track) return;
-    slide = Math.max(0, Math.min(MONTHS_AHEAD - 1, Math.round(track.scrollLeft / track.clientWidth)));
+    const i = Math.max(0, Math.min(MONTHS_AHEAD - 1, Math.round(track.scrollLeft / track.clientWidth)));
+    if (target !== null) {
+      if (i !== target) return;
+      clearTarget();
+    }
+    slide = i;
   }
-  function goSlide(i: number) {
+  function goSlide(i: number, opts: { fromCode?: boolean } = {}) {
     const n = Math.max(0, Math.min(MONTHS_AHEAD - 1, i));
-    track?.scrollTo({ left: n * (track?.clientWidth ?? 0), behavior: 'smooth' });
+    if (!track) return;
+    const left = n * track.clientWidth;
+    if (opts.fromCode) {
+      // Saltos largos sin animar para no pasar por todos los meses del medio.
+      const far = Math.abs(n - slide) > 3;
+      target = n;
+      clearTimeout(targetTimer);
+      targetTimer = setTimeout(clearTarget, 1500);
+      track.scrollTo({ left, behavior: far ? 'auto' : 'smooth' });
+    } else {
+      track.scrollTo({ left, behavior: 'smooth' });
+    }
   }
-  const RANGES = [6, 12, 24] as const;
-  let range = $state<(typeof RANGES)[number]>(6);
   const next = $derived(projection(wallet.state, now, range));
   /** Un decimal cuando el exceso es chico (p. ej. 100,5%) para que no se redondee a 100. */
   const pctTxt = (n: number) => (n < 1 || Math.round(n) === 100 ? n.toFixed(1).replace('.', ',') : String(Math.round(n)));
@@ -51,6 +75,15 @@
     untrack(() => {
       selected = i === 0 ? null : (slides[i]?.ym ?? null);
       expanded = false;
+    });
+  });
+
+  // Al tocar una barra del gráfico, la tarjeta principal se mueve a ese mes (y al deseleccionar, vuelve al mes actual).
+  $effect(() => {
+    const sel = selected;
+    untrack(() => {
+      const i = sel === null ? 0 : slides.findIndex((s) => s.ym === sel);
+      if (i >= 0 && i !== slide) goSlide(i, { fromCode: true });
     });
   });
 
@@ -174,9 +207,13 @@
   </div>
   <div class="hero-nav">
     <button class="hn" aria-label="Mes anterior" disabled={slide === 0} onclick={() => goSlide(slide - 1)}><Icon name="chevL" size={18} /></button>
-    <div class="dots" aria-hidden="true">
-      {#each slides as sl, i (sl.ym)}<button tabindex="-1" class:on={i === slide} onclick={() => goSlide(i)} aria-label={monthName(sl.ym)}></button>{/each}
-    </div>
+    {#if MONTHS_AHEAD <= 12}
+      <div class="dots" aria-hidden="true">
+        {#each slides as sl, i (sl.ym)}<button tabindex="-1" class:on={i === slide} onclick={() => goSlide(i)} aria-label={monthName(sl.ym)}></button>{/each}
+      </div>
+    {:else}
+      <span class="count num" aria-hidden="true">{slide + 1} / {MONTHS_AHEAD}</span>
+    {/if}
     <button class="hn" aria-label="Mes siguiente" disabled={slide === MONTHS_AHEAD - 1} onclick={() => goSlide(slide + 1)}><Icon name="chevR" size={18} /></button>
   </div>
 </section>
@@ -306,6 +343,7 @@
   .dots { display: flex; gap: 6px; align-items: center; }
   .dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.35); }
   .dots button.on { width: 20px; border-radius: 4px; background: #fff; }
+  .count { min-width: 56px; text-align: center; font-size: 12.5px; font-weight: 700; opacity: 0.85; }
   .month { font-weight: 600; opacity: 0.85; }
   .mname { text-transform: capitalize; }
   .balance { font-size: clamp(36px, 8.5vw, 58px); font-weight: 800; letter-spacing: -0.03em; margin: 0; color: #fff; }
