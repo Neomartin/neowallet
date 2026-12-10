@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#2340D8"/>
+  <g transform="translate(32 32) scale(1) translate(-32 -32)" stroke-width="10" stroke-linecap="round" fill="none">
+    <line x1="19" y1="18" x2="45" y2="46" stroke="#F0476E"/>
+    <line x1="19" y1="18" x2="19" y2="46" stroke="#FFFFFF"/>
+    <line x1="45" y1="18" x2="45" y2="46" stroke="#FF9640"/>
+  </g></svg>
