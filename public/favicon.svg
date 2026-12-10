@@ -1,9 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><style>
-  .bg{fill:#2340D8}.a{stroke:#F0476E}.b{stroke:#FFFFFF}.c{stroke:#FF9640}
-  @media (prefers-color-scheme: dark){.bg{fill:#121212}.a{stroke:#FC43FF}.b{stroke:#1CFF19}.c{stroke:#DEDEDE}}
-</style><rect class="bg" width="64" height="64" rx="14"/>
-  <g stroke-width="10" stroke-linecap="round" fill="none">
-    <line class="a" x1="19" y1="18" x2="45" y2="46"/>
-    <line class="b" x1="19" y1="18" x2="19" y2="46"/>
-    <line class="c" x1="45" y1="18" x2="45" y2="46"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#2340D8"/>
+  <g transform="translate(32 32) scale(1) translate(-32 -32)" stroke-width="10" stroke-linecap="round" fill="none">
+    <line x1="19" y1="18" x2="45" y2="46" stroke="#F0476E"/>
+    <line x1="19" y1="18" x2="19" y2="46" stroke="#FFFFFF"/>
+    <line x1="45" y1="18" x2="45" y2="46" stroke="#FF9640"/>
   </g></svg>

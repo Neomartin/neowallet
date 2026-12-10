@@ -4,42 +4,34 @@
           and each installment plan drawn as a row of pips that fill as months go by.
   PICTURE the projection: stacked monthly bars that step down as plans end.
   COLOUR  cobalt dominant, white ground, coral for installments, orange for loans, teal for income.
-          Dark: carbon ground (#121212 / #1e1e1e), neon green (#1cff19) as the accent and for income,
-          magenta (#fc43ff) for what goes wrong and what's paid, soft grey text (#dedede). Chart bars keep their colours.
   TYPE    Schibsted Grotesk for titles and figures, Figtree for text. Tabular numbers.
   LAYOUT  phone first: bottom tab bar; from 900px a left rail and wider content.
 */
 :root {
   color-scheme: light dark;
-  /* acento: cobalto en claro, verde neón en oscuro; --on-cobalt es el texto sobre el acento */
-  --cobalt: light-dark(#2340d8, #1cff19);
-  --cobalt-ink: light-dark(#1a2fa6, #6bff69);
-  --cobalt-soft: light-dark(#e7ebfd, #1f3b1e);
-  --on-cobalt: light-dark(#ffffff, #121212);
-  --pink: #fc43ff;
-  --hero: light-dark(#2340d8, #1e1e1e);
+  --cobalt: #2340d8;
+  --cobalt-ink: #1a2fa6;
+  --cobalt-soft: light-dark(#e7ebfd, #1b2560);
+  /* fondos en oscuro: carbón (#121212 / #1e1e1e) con texto gris claro */
   --bg: light-dark(#ffffff, #121212);
   --surface: light-dark(#ffffff, #1e1e1e);
   --field: light-dark(#f3f4f8, #282828);
   --line: light-dark(#e4e6ef, #333333);
   --ink: light-dark(#141a33, #dedede);
   --muted: light-dark(#5b6380, #9c9c9c);
-  --income: light-dark(#0b8a60, #1cff19);
+  --hero: light-dark(#2340d8, #1e1e1e);
+  --income: light-dark(#0b8a60, #3fd3a0);
   --expense: light-dark(#141a33, #dedede);
-  --negative: light-dark(#c8233f, #fc43ff);
-  /* logo de tres barras */
-  --logo-1: light-dark(#2340d8, #1cff19);
-  --logo-2: light-dark(#f0476e, #fc43ff);
-  --logo-3: light-dark(#ff9640, #dedede);
+  --negative: light-dark(#c8233f, #ff7b93);
 
   /* series del gráfico */
   --s-fixed: #2340d8;
   --s-variable: light-dark(#9fb0f6, #5a6fd9);
   --s-cuotas: #f0476e;
   --s-loans: #ff9640;
-  --s-income: light-dark(#0b8a60, #1cff19);
+  --s-income: light-dark(#0b8a60, #3fd3a0);
   --s-invest: light-dark(#f2b01e, #ffd84d);
-  --s-paid: light-dark(#7c3aed, #fc43ff);
+  --s-paid: light-dark(#7c3aed, #b794ff);
 
   --radius-l: 22px;
   --radius-m: 14px;
@@ -79,7 +71,7 @@ button { cursor: pointer; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 46px; padding: 0 18px; border-radius: 999px; border: 0;
-  background: var(--cobalt); color: var(--on-cobalt); font-weight: 700; font-size: 16px;
+  background: var(--cobalt); color: #fff; font-weight: 700; font-size: 16px;
   transition: background 0.15s, transform 0.1s;
 }
 .btn:hover { background: var(--cobalt-ink); }

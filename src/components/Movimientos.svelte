@@ -294,7 +294,7 @@
     flex: none; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line);
     background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap;
   }
-  .cat[aria-pressed='true'] { background: var(--cobalt); border-color: var(--cobalt); color: var(--on-cobalt); }
+  .cat[aria-pressed='true'] { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
   section { margin-bottom: 18px; }
   .group { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--muted); margin: 0 0 8px 4px; font-family: var(--font-body); font-weight: 700; }
   .group.day { text-transform: capitalize; }

@@ -60,7 +60,7 @@
 <style>
   .mini { position: relative; }
   .pill {
-    --tone: light-dark(#1f8a4c, #1cff19);
+    --tone: light-dark(#1f8a4c, #4ade80);
     display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px 0 6px; border-radius: 14px;
     border: 1px solid color-mix(in srgb, var(--tone) 40%, var(--line)); background: color-mix(in srgb, var(--tone) 12%, var(--surface));
     color: var(--ink); font-size: 12px; white-space: nowrap;
@@ -68,7 +68,7 @@
   .pill { position: relative; }
   .pill.loading > :not(.spin) { opacity: 0.25; }
   .spin { position: absolute; inset: 0; display: grid; place-items: center; color: var(--tone); }
-  .pill.uva { --tone: light-dark(#6d4bd1, #fc43ff); }
+  .pill.uva { --tone: light-dark(#6d4bd1, #b69cff); }
   .pill.warn { border-style: dashed; }
   .badge {
     min-width: 24px; height: 24px; padding: 0 4px; border-radius: 999px; display: grid; place-items: center;
@@ -76,8 +76,8 @@
   }
   .pill b { font-family: var(--font-display); font-size: 13px; }
   .tr { display: inline-flex; }
-  .upc { color: light-dark(#d62839, #fc43ff); }
-  .downc { color: light-dark(#1f8a4c, #1cff19); }
+  .upc { color: light-dark(#d62839, #ff6b78); }
+  .downc { color: light-dark(#1f8a4c, #4ade80); }
   .stack { display: grid; justify-items: start; line-height: 1.1; gap: 1px; }
   .top { display: inline-flex; align-items: center; gap: 3px; }
   .when { color: var(--muted); font-size: 10px; display: inline-flex; align-items: center; gap: 4px; }

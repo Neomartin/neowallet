@@ -38,7 +38,7 @@
     border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600;
   }
   .lg.plain { border-color: transparent; padding: 0 4px; min-height: 0; color: var(--muted); font-weight: 500; }
-  .lg[aria-pressed='true'] { background: var(--cobalt); border-color: var(--cobalt); color: var(--on-cobalt); }
+  .lg[aria-pressed='true'] { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
   .dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
   .dot.line { height: 4px; width: 14px; border-radius: 2px; background: var(--s-income); }
   .dot.line.inv { background: var(--s-invest); }

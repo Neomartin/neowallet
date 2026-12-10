@@ -597,13 +597,12 @@
     min-width: 48px; min-height: 44px; border-radius: 12px; border: 0; background: var(--field);
     font-weight: 700; font-variant-numeric: tabular-nums;
   }
-  .chip[aria-pressed='true'] { background: var(--cobalt); color: var(--on-cobalt); }
+  .chip[aria-pressed='true'] { background: var(--cobalt); color: #fff; }
   .chip.wide { padding: 0 16px; }
   .chip.lender { display: inline-flex; align-items: center; gap: 8px; }
   .chip.lender i { width: 10px; height: 10px; border-radius: 50%; background: var(--lc); flex: none; }
   .chip.lender[aria-pressed='true'] { background: var(--lc); }
   .chip.lender[aria-pressed='true'] i { background: #fff; }
-  .chip.lender[aria-pressed='true'] { color: #fff; }
   .chip-input { width: 92px; flex: none; }
   .fxbox { padding: 14px; border-radius: var(--radius-m); border: 1.5px solid var(--line); gap: 10px; }
   .convert { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }

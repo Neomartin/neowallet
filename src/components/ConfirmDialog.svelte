@@ -39,5 +39,5 @@
   p { margin: 0; }
   .btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 6px; }
   .btns .btn { flex: 1; }
-  .btn.solid { background: var(--negative); color: var(--on-cobalt); box-shadow: none; }
+  .btn.solid { background: var(--negative); color: #fff; box-shadow: none; }
 </style>

@@ -128,13 +128,13 @@
     align-items: baseline; text-align: left; padding: 10px 14px; border-radius: var(--radius-m);
     border: 1.5px solid var(--line); background: var(--surface); min-height: 56px;
   }
-  .chip.usd { --tone: light-dark(#1f8a4c, #1cff19); background: color-mix(in srgb, var(--tone) 12%, var(--surface)); border-color: color-mix(in srgb, var(--tone) 45%, var(--line)); }
-  .chip.uva { --tone: light-dark(#6d4bd1, #fc43ff); background: color-mix(in srgb, var(--tone) 12%, var(--surface)); border-color: color-mix(in srgb, var(--tone) 45%, var(--line)); }
+  .chip.usd { --tone: light-dark(#1f8a4c, #4ade80); background: color-mix(in srgb, var(--tone) 12%, var(--surface)); border-color: color-mix(in srgb, var(--tone) 45%, var(--line)); }
+  .chip.uva { --tone: light-dark(#6d4bd1, #b69cff); background: color-mix(in srgb, var(--tone) 12%, var(--surface)); border-color: color-mix(in srgb, var(--tone) 45%, var(--line)); }
   .chip.usd .lbl, .chip.uva .lbl { color: var(--tone); }
   .chip:hover { background: color-mix(in srgb, var(--tone, var(--muted)) 20%, var(--surface)); }
   .trend { grid-column: 1 / -1; justify-self: end; display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; font-weight: 700; }
-  .upc { color: light-dark(#d62839, #fc43ff); }
-  .downc { color: light-dark(#1f8a4c, #1cff19); }
+  .upc { color: light-dark(#d62839, #ff6b78); }
+  .downc { color: light-dark(#1f8a4c, #4ade80); }
   .chip.active { border-color: var(--tone, var(--cobalt)); }
   .chip.warn { border-style: dashed; }
   .lbl { font-size: 13px; color: var(--muted); font-weight: 600; }

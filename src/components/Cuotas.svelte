@@ -190,7 +190,7 @@
   .monthfilter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
   .mf-label { font-weight: 600; color: var(--muted); font-size: 14px; }
   .chipm { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; }
-  .chipm[aria-pressed='true'] { background: var(--cobalt); border-color: var(--cobalt); color: var(--on-cobalt); }
+  .chipm[aria-pressed='true'] { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
   .mf-input { width: auto; min-height: 38px; padding: 0 10px; flex: 1 1 150px; }
   .muted-seg { opacity: 0.45; }
   .onlynote { margin: 0 0 10px; }
